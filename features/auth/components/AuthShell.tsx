@@ -429,6 +429,7 @@ export function AuthShell({
 
         {/* Auth Card */}
         <div
+          className="p-5 sm:p-8"
           style={{
             width: "100%",
             maxWidth: 440,
@@ -436,7 +437,6 @@ export function AuthShell({
             borderRadius: 24,
             border: "1px solid #e2e8f0",
             boxShadow: "0 20px 50px rgba(15, 23, 42, 0.08)",
-            padding: "36px 32px",
           }}
         >
           {children}
