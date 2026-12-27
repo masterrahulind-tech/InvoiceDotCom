@@ -1,0 +1,65 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { prisma } from "@/lib/prisma";
+import { requireSuperAdmin } from "@/lib/admin-auth";
+
+const createPlanSchema = z.object({
+  name: z.string().trim().min(2, "Plan name must be at least 2 characters").max(60),
+  priceMonthly: z.number().finite().min(0, "Monthly price must be 0 or greater"),
+  priceYearly: z.number().finite().min(0, "Yearly price must be 0 or greater"),
+  features: z.array(z.string().trim().min(1)).max(25),
+  active: z.boolean().default(true),
+});
+
+export async function GET() {
+  const admin = await requireSuperAdmin();
+  if (!admin) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const plans = await prisma.subscriptionPlan.findMany({
+    include: {
+      _count: { select: { subscriptions: true } },
+    },
+    orderBy: { priceMonthly: "asc" },
+  });
+
+  return NextResponse.json({ plans });
+}
+
+export async function POST(request: NextRequest) {
+  const admin = await requireSuperAdmin();
+  if (!admin) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  try {
+    const body = await request.json();
+    const parsed = createPlanSchema.safeParse(body);
+
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Invalid plan details", details: parsed.error.flatten() },
+        { status: 400 }
+      );
+    }
+
+    const plan = await prisma.subscriptionPlan.create({
+      data: {
+        name: parsed.data.name,
+        priceMonthly: parsed.data.priceMonthly,
+        priceYearly: parsed.data.priceYearly,
+        features: JSON.stringify(parsed.data.features),
+        active: parsed.data.active,
+      },
+      include: {
+        _count: { select: { subscriptions: true } },
+      },
+    });
+
+    return NextResponse.json({ plan }, { status: 201 });
+  } catch (error) {
+    console.error("Admin create plan error:", error);
+    return NextResponse.json({ error: "Failed to create plan" }, { status: 500 });
+  }
+}

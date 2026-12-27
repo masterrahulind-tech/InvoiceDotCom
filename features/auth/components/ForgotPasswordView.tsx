@@ -3,6 +3,18 @@
 import { Suspense, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import {
+  Mail,
+  Lock,
+  Eye,
+  EyeOff,
+  ArrowRight,
+  ArrowLeft,
+  AlertCircle,
+  Loader2,
+  KeyRound,
+} from "lucide-react";
+import { AuthShell } from "./AuthShell";
 
 type Step = "phone" | "reset";
 
@@ -13,6 +25,7 @@ function ForgotPasswordForm() {
   const [identifier, setIdentifier] = useState("");
   const [otp, setOtp] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -25,7 +38,7 @@ function ForgotPasswordForm() {
       const res = await fetch("/api/auth/otp/send", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ identifier }),
+        body: JSON.stringify({ identifier: identifier.trim() }),
       });
 
       const data = await res.json();
@@ -52,7 +65,7 @@ function ForgotPasswordForm() {
       const res = await fetch("/api/auth/reset-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ identifier, otp, newPassword }),
+        body: JSON.stringify({ identifier: identifier.trim(), otp, newPassword }),
       });
 
       const data = await res.json();
@@ -72,116 +85,291 @@ function ForgotPasswordForm() {
   };
 
   return (
-    <div className="card login-signup-card shadow-lg mb-0">
-      <div className="card-body px-md-5 py-5">
-        <div className="mb-5">
-          <h5 className="h3">Reset Password</h5>
-          <p className="text-muted mb-0">Verify your identity to set a new password.</p>
+    <div>
+      <div style={{ marginBottom: 24 }}>
+        <div
+          style={{
+            width: 44,
+            height: 44,
+            borderRadius: 12,
+            background: "#f3f0ff",
+            border: "1px solid #e0d5ff",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            marginBottom: 14,
+          }}
+        >
+          <KeyRound size={20} color="#6730e3" />
         </div>
-
-        {step === "phone" ? (
-          <form className="login-signup-form" onSubmit={handleSendOtp}>
-            <div className="form-group mb-3">
-              <label className="pb-1">Email or Phone Number</label>
-              <div className="input-group input-group-merge">
-                <div className="input-icon">
-                  <span className="ti-user color-primary"></span>
-                </div>
-                <input
-                  type="text"
-                  className="form-control"
-                  placeholder="Enter your email or phone"
-                  value={identifier}
-                  onChange={(e) => setIdentifier(e.target.value)}
-                  required
-                  autoFocus
-                />
-              </div>
-            </div>
-
-            {error && <p className="small text-danger mb-2">{error}</p>}
-
-            <button
-              type="submit"
-              disabled={loading || identifier.length < 5}
-              className="btn btn-lg d-block w-100 solid-btn border-radius mt-4 mb-3"
-            >
-              {loading ? "Sending OTP..." : "Send Reset OTP"}
-            </button>
-          </form>
-        ) : (
-          <form className="login-signup-form" onSubmit={handleResetPassword}>
-            <div className="form-group mb-3">
-              <label className="pb-1">Enter OTP</label>
-              <div className="input-group input-group-merge">
-                <div className="input-icon">
-                  <span className="ti-unlock color-primary"></span>
-                </div>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  className="form-control"
-                  placeholder="000000"
-                  value={otp}
-                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                  maxLength={6}
-                  required
-                  autoFocus
-                  style={{ letterSpacing: "0.2em", fontWeight: "bold" }}
-                />
-              </div>
-              <small className="form-text text-muted mt-2">
-                We sent a 6-digit code to <strong>{identifier}</strong>.
-              </small>
-            </div>
-
-            <div className="form-group mb-3">
-              <label className="pb-1">New Password</label>
-              <div className="input-group input-group-merge">
-                <div className="input-icon">
-                  <span className="ti-lock color-primary"></span>
-                </div>
-                <input
-                  type="password"
-                  className="form-control"
-                  placeholder="Enter new password"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  required
-                  minLength={6}
-                />
-              </div>
-            </div>
-
-            {error && <p className="small text-danger mb-2">{error}</p>}
-
-            <button
-              type="submit"
-              disabled={loading || otp.length !== 6 || newPassword.length < 6}
-              className="btn btn-lg d-block w-100 solid-btn border-radius mt-4 mb-3"
-            >
-              {loading ? "Resetting..." : "Reset Password"}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setStep("phone");
-                setOtp("");
-                setNewPassword("");
-                setError(null);
-              }}
-              className="btn btn-link text-muted p-0 border-0"
-              style={{ fontSize: "0.85rem" }}
-            >
-              &larr; Change email or phone
-            </button>
-          </form>
-        )}
+        <h2 style={{ fontSize: 24, fontWeight: 800, color: "#0f172a", letterSpacing: "-0.02em", margin: 0 }}>
+          {step === "phone" ? "Reset your password" : "Enter verification code"}
+        </h2>
+        <p style={{ fontSize: 13.5, color: "#64748b", marginTop: 6, marginBottom: 0 }}>
+          {step === "phone"
+            ? "We'll send a 6-digit OTP to verify your identity."
+            : `Enter the 6-digit code sent to ${identifier}.`}
+        </p>
       </div>
-      <div className="card-footer bg-transparent border-top px-md-5">
-        <small>Remembered your password?</small>
-        <Link href="/login" className="small"> Sign in</Link>
+
+      {step === "phone" ? (
+        <form onSubmit={handleSendOtp} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <div>
+            <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#334155", marginBottom: 6 }}>
+              Email or Phone Number
+            </label>
+            <div style={{ position: "relative" }}>
+              <div style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#94a3b8", display: "flex" }}>
+                <Mail size={16} />
+              </div>
+              <input
+                type="text"
+                placeholder="name@company.com or +91 98765 43210"
+                value={identifier}
+                onChange={(e) => setIdentifier(e.target.value)}
+                required
+                autoFocus
+                style={{
+                  width: "100%",
+                  height: 44,
+                  paddingLeft: 42,
+                  paddingRight: 14,
+                  borderRadius: 12,
+                  border: "1.5px solid #e2e8f0",
+                  background: "#f8fafc",
+                  color: "#0f172a",
+                  fontSize: 14,
+                  outline: "none",
+                }}
+                className="focus:!bg-white focus:!border-[#6730e3]"
+              />
+            </div>
+          </div>
+
+          {error && (
+            <div
+              style={{
+                display: "flex",
+                alignItems: "flex-start",
+                gap: 8,
+                padding: "11px 13px",
+                borderRadius: 12,
+                background: "#fff1f2",
+                border: "1px solid #fecdd3",
+                color: "#be123c",
+                fontSize: 12.5,
+              }}
+            >
+              <AlertCircle size={16} style={{ flexShrink: 0, marginTop: 1 }} />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={loading || identifier.trim().length < 5}
+            style={{
+              width: "100%",
+              height: 48,
+              borderRadius: 12,
+              border: "none",
+              background: "linear-gradient(135deg, #6730e3 0%, #2563eb 100%)",
+              color: "#ffffff",
+              fontSize: 14.5,
+              fontWeight: 700,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 8,
+              cursor: loading ? "not-allowed" : "pointer",
+              boxShadow: "0 10px 24px rgba(103, 48, 227, 0.28)",
+              opacity: loading || identifier.trim().length < 5 ? 0.65 : 1,
+            }}
+          >
+            {loading ? (
+              <>
+                <Loader2 size={17} className="animate-spin" /> Sending OTP...
+              </>
+            ) : (
+              <>
+                Send Reset OTP <ArrowRight size={16} />
+              </>
+            )}
+          </button>
+        </form>
+      ) : (
+        <form onSubmit={handleResetPassword} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <div>
+            <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#334155", marginBottom: 6 }}>
+              6-Digit OTP
+            </label>
+            <input
+              type="text"
+              inputMode="numeric"
+              placeholder="000000"
+              value={otp}
+              onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              maxLength={6}
+              required
+              autoFocus
+              style={{
+                width: "100%",
+                height: 48,
+                padding: "0 16px",
+                borderRadius: 12,
+                border: "1.5px solid #e2e8f0",
+                background: "#f8fafc",
+                color: "#0f172a",
+                fontSize: 20,
+                fontWeight: 800,
+                letterSpacing: "0.35em",
+                textAlign: "center",
+                outline: "none",
+              }}
+              className="focus:!bg-white focus:!border-[#6730e3]"
+            />
+          </div>
+
+          <div>
+            <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#334155", marginBottom: 6 }}>
+              New Password
+            </label>
+            <div style={{ position: "relative" }}>
+              <div style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#94a3b8", display: "flex" }}>
+                <Lock size={16} />
+              </div>
+              <input
+                type={showPassword ? "text" : "password"}
+                placeholder="Minimum 6 characters"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                required
+                minLength={6}
+                style={{
+                  width: "100%",
+                  height: 44,
+                  paddingLeft: 42,
+                  paddingRight: 44,
+                  borderRadius: 12,
+                  border: "1.5px solid #e2e8f0",
+                  background: "#f8fafc",
+                  color: "#0f172a",
+                  fontSize: 14,
+                  outline: "none",
+                }}
+                className="focus:!bg-white focus:!border-[#6730e3]"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((s) => !s)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                style={{
+                  position: "absolute",
+                  right: 10,
+                  top: "50%",
+                  transform: "translateY(-50%)",
+                  border: "none",
+                  background: "transparent",
+                  color: "#94a3b8",
+                  cursor: "pointer",
+                  padding: 4,
+                  display: "flex",
+                }}
+              >
+                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </div>
+          </div>
+
+          {error && (
+            <div
+              style={{
+                display: "flex",
+                alignItems: "flex-start",
+                gap: 8,
+                padding: "11px 13px",
+                borderRadius: 12,
+                background: "#fff1f2",
+                border: "1px solid #fecdd3",
+                color: "#be123c",
+                fontSize: 12.5,
+              }}
+            >
+              <AlertCircle size={16} style={{ flexShrink: 0, marginTop: 1 }} />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={loading || otp.length !== 6 || newPassword.length < 6}
+            style={{
+              width: "100%",
+              height: 48,
+              borderRadius: 12,
+              border: "none",
+              background: "linear-gradient(135deg, #6730e3 0%, #2563eb 100%)",
+              color: "#ffffff",
+              fontSize: 14.5,
+              fontWeight: 700,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 8,
+              cursor: loading ? "not-allowed" : "pointer",
+              opacity: loading || otp.length !== 6 || newPassword.length < 6 ? 0.65 : 1,
+            }}
+          >
+            {loading ? (
+              <>
+                <Loader2 size={17} className="animate-spin" /> Resetting...
+              </>
+            ) : (
+              "Reset Password"
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setStep("phone");
+              setOtp("");
+              setNewPassword("");
+              setError(null);
+            }}
+            style={{
+              border: "none",
+              background: "transparent",
+              color: "#64748b",
+              fontSize: 12.5,
+              fontWeight: 600,
+              cursor: "pointer",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              alignSelf: "flex-start",
+              padding: 0,
+            }}
+          >
+            <ArrowLeft size={14} /> Change email or phone
+          </button>
+        </form>
+      )}
+
+      <div
+        style={{
+          marginTop: 22,
+          paddingTop: 18,
+          borderTop: "1px solid #f1f5f9",
+          fontSize: 13,
+          color: "#64748b",
+          textAlign: "center",
+        }}
+      >
+        Remembered your password?{" "}
+        <Link href="/login" style={{ color: "#6730e3", fontWeight: 700, textDecoration: "none" }}>
+          Back to Sign in
+        </Link>
       </div>
     </div>
   );
@@ -189,41 +377,13 @@ function ForgotPasswordForm() {
 
 export function ForgotPasswordView() {
   return (
-    <>
-      <section
-        className="hero-section ptb-100 background-img full-screen"
-        style={{ background: "url('/assets/hero-bg-1.jpg') no-repeat center center / cover" }}
-      >
-        <div className="container">
-          <div className="row align-items-center justify-content-between pt-5 pt-sm-5 pt-md-5 pt-lg-0">
-            <div className="col-md-7 col-lg-6">
-              <div className="hero-content-left text-white">
-                <h1 className="text-white">Reset Password</h1>
-                <p className="lead">
-                  Don't worry, it happens to the best of us. Verify your identity with an OTP to reset your password and get back into your account safely.
-                </p>
-                <div className="mt-5">
-                  <Link href="/" className="btn btn-outline-light">
-                    &larr; Back to Home
-                  </Link>
-                </div>
-              </div>
-            </div>
-            <div className="col-md-5 col-lg-5">
-              <Suspense
-                fallback={
-                  <div className="text-center text-white p-5">Loading...</div>
-                }
-              >
-                <ForgotPasswordForm />
-              </Suspense>
-            </div>
-          </div>
-        </div>
-        <div className="bottom-img-absolute">
-          <img src="/assets/hero-bg-shape-1.svg" alt="wave shape" className="img-fluid" />
-        </div>
-      </section>
-    </>
+    <AuthShell
+      headline="Recover access to your account safely."
+      description="Verify your registered email or phone number with a one-time password and set a new secure password right away."
+    >
+      <Suspense fallback={<div style={{ textAlign: "center", padding: 32, color: "#64748b" }}>Loading...</div>}>
+        <ForgotPasswordForm />
+      </Suspense>
+    </AuthShell>
   );
 }

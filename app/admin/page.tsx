@@ -1,75 +1,156 @@
 import { prisma } from "@/lib/prisma";
-import { Users, Building2, CreditCard, Activity } from "lucide-react";
+import { OverviewClient, type OverviewData } from "./_components/OverviewClient";
+
+export const dynamic = "force-dynamic";
 
 export default async function AdminDashboardPage() {
-  const [userCount, businessCount, subscriptionCount] = await Promise.all([
+  const now = new Date();
+  const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+  const sixMonthsStart = new Date(now.getFullYear(), now.getMonth() - 5, 1);
+
+  const [
+    userCount,
+    newUsers30d,
+    businessCount,
+    verifiedCount,
+    subscriptionCount,
+    activePlansCount,
+    invoiceAgg,
+    clientCount,
+    activeSubscriptions,
+    verticalGroups,
+    recentUsers,
+    recentTenantsRaw,
+    recentInvoicesRaw,
+    invoices6m,
+    tenants6m,
+  ] = await Promise.all([
     prisma.user.count(),
+    prisma.user.count({ where: { createdAt: { gte: thirtyDaysAgo } } }),
     prisma.businessProfile.count(),
-    prisma.tenantSubscription.count()
+    prisma.businessProfile.count({ where: { isVerified: true } }),
+    prisma.tenantSubscription.count({ where: { status: { in: ["active", "trialing"] } } }),
+    prisma.subscriptionPlan.count({ where: { active: true } }),
+    prisma.invoice.aggregate({
+      _count: { _all: true },
+      _sum: { totalAmount: true },
+    }),
+    prisma.client.count(),
+    prisma.tenantSubscription.findMany({
+      where: { status: "active" },
+      include: { plan: { select: { priceMonthly: true } } },
+    }),
+    prisma.businessProfile.groupBy({
+      by: ["vertical"],
+      _count: { vertical: true },
+      orderBy: { _count: { vertical: "desc" } },
+      take: 6,
+    }),
+    prisma.user.findMany({
+      where: { createdAt: { gte: sixMonthsStart } },
+      select: { createdAt: true },
+    }),
+    prisma.businessProfile.findMany({
+      take: 6,
+      orderBy: { createdAt: "desc" },
+      include: {
+        user: { select: { name: true } },
+        subscription: { include: { plan: { select: { name: true } } } },
+        _count: { select: { invoices: true } },
+      },
+    }),
+    prisma.invoice.findMany({
+      take: 6,
+      orderBy: { createdAt: "desc" },
+      include: {
+        businessProfile: { select: { businessName: true } },
+      },
+    }),
+    prisma.invoice.findMany({
+      where: { createdAt: { gte: sixMonthsStart } },
+      select: { createdAt: true, totalAmount: true },
+    }),
+    prisma.businessProfile.findMany({
+      where: { createdAt: { gte: sixMonthsStart } },
+      select: { createdAt: true },
+    }),
   ]);
 
-  return (
-    <div className="p-8 max-w-7xl mx-auto space-y-6">
-      <h1 className="text-2xl font-bold text-gray-900">Platform Overview</h1>
-      
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Total Users */}
-        <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
-          <div className="flex items-center gap-4">
-            <div className="p-3 bg-blue-50 text-blue-600 rounded-xl">
-              <Users className="w-6 h-6" />
-            </div>
-            <div>
-              <p className="text-sm font-medium text-gray-500">Total Users</p>
-              <h3 className="text-2xl font-bold text-gray-900">{userCount}</h3>
-            </div>
-          </div>
-        </div>
+  const mrr = activeSubscriptions.reduce((sum, sub) => sum + (sub.plan?.priceMonthly ?? 0), 0);
 
-        {/* Active Tenants */}
-        <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
-          <div className="flex items-center gap-4">
-            <div className="p-3 bg-indigo-50 text-indigo-600 rounded-xl">
-              <Building2 className="w-6 h-6" />
-            </div>
-            <div>
-              <p className="text-sm font-medium text-gray-500">Active Tenants</p>
-              <h3 className="text-2xl font-bold text-gray-900">{businessCount}</h3>
-            </div>
-          </div>
-        </div>
+  // Build 6-month time series buckets
+  const monthBuckets = Array.from({ length: 6 }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth() - (5 - i), 1);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    const label = d.toLocaleDateString("en-IN", { month: "short" });
+    return { key, label, users: 0, tenants: 0, gmv: 0, invoices: 0 };
+  });
+  const bucketMap = new Map(monthBuckets.map((b) => [b.key, b]));
 
-        {/* Subscriptions */}
-        <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
-          <div className="flex items-center gap-4">
-            <div className="p-3 bg-emerald-50 text-emerald-600 rounded-xl">
-              <CreditCard className="w-6 h-6" />
-            </div>
-            <div>
-              <p className="text-sm font-medium text-gray-500">Active Subscriptions</p>
-              <h3 className="text-2xl font-bold text-gray-900">{subscriptionCount}</h3>
-            </div>
-          </div>
-        </div>
+  for (const u of recentUsers) {
+    const key = `${u.createdAt.getFullYear()}-${String(u.createdAt.getMonth() + 1).padStart(2, "0")}`;
+    const bucket = bucketMap.get(key);
+    if (bucket) bucket.users += 1;
+  }
+  for (const t of tenants6m) {
+    const key = `${t.createdAt.getFullYear()}-${String(t.createdAt.getMonth() + 1).padStart(2, "0")}`;
+    const bucket = bucketMap.get(key);
+    if (bucket) bucket.tenants += 1;
+  }
+  for (const inv of invoices6m) {
+    const key = `${inv.createdAt.getFullYear()}-${String(inv.createdAt.getMonth() + 1).padStart(2, "0")}`;
+    const bucket = bucketMap.get(key);
+    if (bucket) {
+      bucket.invoices += 1;
+      bucket.gmv += inv.totalAmount || 0;
+    }
+  }
 
-        {/* MRR (Mocked for now) */}
-        <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
-          <div className="flex items-center gap-4">
-            <div className="p-3 bg-purple-50 text-purple-600 rounded-xl">
-              <Activity className="w-6 h-6" />
-            </div>
-            <div>
-              <p className="text-sm font-medium text-gray-500">Monthly Revenue</p>
-              <h3 className="text-2xl font-bold text-gray-900">₹0</h3>
-            </div>
-          </div>
-        </div>
-      </div>
-      
-      {/* Chart Placeholder */}
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 min-h-[400px] flex items-center justify-center">
-        <p className="text-gray-400">Revenue Analytics Chart will appear here</p>
-      </div>
-    </div>
-  );
+  const data: OverviewData = {
+    kpis: {
+      userCount,
+      newUsers30d,
+      businessCount,
+      verifiedCount,
+      unverifiedCount: Math.max(0, businessCount - verifiedCount),
+      subscriptionCount,
+      activePlansCount,
+      mrr,
+      arr: mrr * 12,
+      invoiceCount: invoiceAgg._count._all,
+      clientCount,
+      totalGmv: invoiceAgg._sum.totalAmount ?? 0,
+    },
+    monthly: monthBuckets.map(({ label, users, tenants, gmv, invoices }) => ({
+      label,
+      users,
+      tenants,
+      gmv,
+      invoices,
+    })),
+    verticals: verticalGroups.map((v) => ({
+      vertical: v.vertical || "other",
+      count: v._count.vertical,
+    })),
+    recentTenants: recentTenantsRaw.map((t) => ({
+      id: t.id,
+      businessName: t.businessName,
+      ownerName: t.user.name,
+      vertical: t.vertical,
+      isVerified: t.isVerified,
+      planName: t.subscription?.plan?.name || "Free Trial",
+      invoiceCount: t._count.invoices,
+      createdAt: t.createdAt.toISOString(),
+    })),
+    recentInvoices: recentInvoicesRaw.map((inv) => ({
+      id: inv.id,
+      invoiceNo: inv.invoiceNo,
+      businessName: inv.businessProfile.businessName,
+      totalAmount: inv.totalAmount,
+      status: inv.status,
+      createdAt: inv.createdAt.toISOString(),
+    })),
+  };
+
+  return <OverviewClient data={data} />;
 }

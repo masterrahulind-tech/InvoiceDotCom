@@ -28,6 +28,7 @@ export const businessProfileSchema = z.object({
   taxSystem: z.string().optional().nullable(),
   gstin: z.string().optional().nullable(),
   pan: z.string().optional().nullable(),
+  logoUrl: z.string().optional().nullable(),
 });
 
 export const paymentMethodSchema = z.object({

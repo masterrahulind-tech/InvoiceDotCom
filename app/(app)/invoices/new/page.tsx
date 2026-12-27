@@ -10,7 +10,6 @@ import {
   Trash2, 
   Users, 
   Package, 
-  Sparkles,
   Camera,
   FileText,
   Truck,
@@ -43,7 +42,8 @@ function InvoiceBuilderForm() {
   const [billingType, setBillingType] = useState<"B2B" | "B2C" | "EXPORT">("B2B");
   const [placeOfSupply, setPlaceOfSupply] = useState("27");
   const [invoiceNo, setInvoiceNo] = useState("");
-  const [documentType, setDocumentType] = useState<"INVOICE" | "QUOTATION" | "PROFORMA" | "CHALLAN" | "BILL_OF_SUPPLY">("INVOICE");
+  const [documentType, setDocumentType] = useState<"INVOICE" | "QUOTATION" | "PROFORMA" | "CHALLAN" | "BILL_OF_SUPPLY" | "RENT_RECEIPT" | "COMMISSION_INVOICE" | "BOOKING_RECEIPT">("INVOICE");
+  const [transactionType, setTransactionType] = useState<"RENT" | "BUY" | "SELL">("RENT");
   const [notes, setNotes] = useState("Thank you for your business!");
   const [terms, setTerms] = useState("Payment due within 15 days.");
   const [paidAmount, setPaidAmount] = useState("0");
@@ -86,6 +86,7 @@ function InvoiceBuilderForm() {
         if (draft.placeOfSupply) setPlaceOfSupply(draft.placeOfSupply);
         if (draft.invoiceNo) setInvoiceNo(draft.invoiceNo);
         if (draft.documentType) setDocumentType(draft.documentType);
+        if (draft.transactionType) setTransactionType(draft.transactionType);
         if (draft.notes) setNotes(draft.notes);
         if (draft.terms) setTerms(draft.terms);
         if (draft.paidAmount) setPaidAmount(draft.paidAmount);
@@ -100,12 +101,12 @@ function InvoiceBuilderForm() {
     if (loading) return;
     const draft = {
       lineItems, selectedClientId, billingType, placeOfSupply, invoiceNo, 
-      documentType, notes, terms, paidAmount, vehicleNo, ewayBillNo, transportMode
+      documentType, transactionType, notes, terms, paidAmount, vehicleNo, ewayBillNo, transportMode
     };
     localStorage.setItem("invoiceDraft", JSON.stringify(draft));
   }, [
     lineItems, selectedClientId, billingType, placeOfSupply, invoiceNo, 
-    documentType, notes, terms, paidAmount, vehicleNo, ewayBillNo, transportMode, loading
+    documentType, transactionType, notes, terms, paidAmount, vehicleNo, ewayBillNo, transportMode, loading
   ]);
 
   useEffect(() => {
@@ -295,6 +296,9 @@ function InvoiceBuilderForm() {
           placeOfSupply: partyStateCode,
           invoiceNo: invoiceNo || undefined,
           lineItems,
+          customFields: [
+            { fieldKey: "Transaction Type", fieldValue: transactionType }
+          ],
           totalAmount: grandTotal,
           paidAmount: parseFloat(paidAmount) || 0,
           notes,
@@ -480,10 +484,29 @@ function InvoiceBuilderForm() {
                   {hasGst && <option value="INVOICE">Tax Invoice</option>}
                   {!hasGst && <option value="INVOICE">Invoice</option>}
                   {!hasGst && <option value="BILL_OF_SUPPLY">Bill of Supply</option>}
+                  <option value="RENT_RECEIPT">Rent Receipt</option>
+                  <option value="COMMISSION_INVOICE">Commission / Brokerage Invoice</option>
+                  <option value="BOOKING_RECEIPT">Booking Amount Receipt</option>
                   <option value="QUOTATION">Quotation / Estimate</option>
                   <option value="PROFORMA">Proforma Invoice</option>
                 </select>
                 <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-[11px] uppercase tracking-wider font-bold text-slate-500">Transaction Type</label>
+              <div className="relative flex gap-2">
+                {(["RENT", "BUY", "SELL"] as const).map(type => (
+                  <button
+                    key={type}
+                    type="button"
+                    onClick={() => setTransactionType(type)}
+                    className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition-all ${transactionType === type ? 'bg-indigo-600 text-white shadow-md shadow-indigo-200' : 'bg-slate-50 text-slate-500 border border-slate-200 hover:bg-slate-100 hover:text-slate-700'}`}
+                  >
+                    {type}
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -540,8 +563,8 @@ function InvoiceBuilderForm() {
             <table className="w-full text-left border-collapse min-w-[700px]">
               <thead>
                 <tr className="border-b border-slate-100 bg-slate-50/50">
-                  <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider w-[35%]">Item Details</th>
-                  <th className="px-3 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider w-[12%]">HSN</th>
+                  <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider w-[35%]">Description / Property Ref</th>
+                  <th className="px-3 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider w-[12%]">HSN/SAC</th>
                   <th className="px-3 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider w-[12%]">Qty</th>
                   <th className="px-3 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider w-[15%]">Rate</th>
                   {hasGst && <th className="px-3 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider w-[12%]">Tax %</th>}
@@ -641,7 +664,8 @@ function InvoiceBuilderForm() {
           </div>
         </div>
 
-        {/* E-way & Settings */}
+        {/* E-way & Settings (Conditionally hidden for Real Estate Services) */}
+        {["INVOICE", "CHALLAN"].includes(documentType) && (
         <div className="bg-white/70 backdrop-blur-xl border border-slate-200/60 rounded-3xl p-6 shadow-sm">
           <div className="flex items-center gap-3 mb-6">
             <div className="w-10 h-10 rounded-2xl bg-amber-50 flex items-center justify-center border border-amber-100/50">
@@ -692,6 +716,7 @@ function InvoiceBuilderForm() {
             </div>
           </div>
         </div>
+        )}
         
       </div>
 
@@ -702,7 +727,7 @@ function InvoiceBuilderForm() {
         <div className="bg-gradient-to-b from-slate-900 to-slate-800 rounded-3xl p-1 shadow-2xl shadow-indigo-900/20 overflow-hidden">
           <div className="p-6 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] bg-opacity-10 relative">
             <div className="absolute top-0 right-0 p-6 opacity-10">
-              <Sparkles className="w-24 h-24 text-white" />
+              <Receipt className="w-24 h-24 text-white" />
             </div>
             
             <h2 className="text-white/60 text-[11px] font-bold uppercase tracking-widest mb-4">Invoice Summary</h2>
@@ -778,8 +803,16 @@ function InvoiceBuilderForm() {
             
             <div className="flex justify-between items-start mb-8 pt-2">
               <div>
+                {businessProfile?.logoUrl && (
+                  <img src={businessProfile.logoUrl} alt="Logo" className="max-h-12 object-contain mb-2" />
+                )}
                 <h1 className="text-xl font-black text-slate-900 tracking-tighter uppercase">
-                  {documentType === "INVOICE" && hasGst ? "Tax Invoice" : documentType === "BILL_OF_SUPPLY" ? "Bill of Supply" : documentType}
+                  {documentType === "INVOICE" && hasGst ? "Tax Invoice" : 
+                   documentType === "BILL_OF_SUPPLY" ? "Bill of Supply" : 
+                   documentType === "RENT_RECEIPT" ? "Rent Receipt" : 
+                   documentType === "COMMISSION_INVOICE" ? "Commission Invoice" : 
+                   documentType === "BOOKING_RECEIPT" ? "Booking Receipt" : 
+                   documentType.replace("_", " ")}
                 </h1>
                 <p className="text-slate-400 font-mono mt-0.5">{invoiceNo || "INV-XXXX"}</p>
               </div>

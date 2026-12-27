@@ -3,15 +3,45 @@
 import { Suspense, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import {
+  User,
+  Mail,
+  Phone,
+  Lock,
+  Eye,
+  EyeOff,
+  ArrowRight,
+  AlertCircle,
+  Loader2,
+  ShieldCheck,
+} from "lucide-react";
+import { AuthShell, GoogleAuthButton, AuthDivider } from "./AuthShell";
+
+function getPasswordStrength(pw: string) {
+  let score = 0;
+  if (pw.length >= 6) score += 1;
+  if (pw.length >= 10) score += 1;
+  if (/[A-Z]/.test(pw) && /[0-9]/.test(pw)) score += 1;
+  if (/[^A-Za-z0-9]/.test(pw)) score += 1;
+  const labels = ["", "Weak", "Fair", "Good", "Strong"];
+  const colors = ["#e2e8f0", "#ef4444", "#f59e0b", "#3b82f6", "#10b981"];
+  return { score, label: labels[score] || "", color: colors[score] || "#e2e8f0" };
+}
 
 function SignupForm() {
   const router = useRouter();
 
   const [name, setName] = useState("");
+  const [method, setMethod] = useState<"email" | "phone">("email");
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [agreed, setAgreed] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const strength = getPasswordStrength(password);
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -22,7 +52,11 @@ function SignupForm() {
       const res = await fetch("/api/auth/signup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ identifier, name, password }),
+        body: JSON.stringify({
+          identifier: identifier.trim(),
+          name: name.trim(),
+          password,
+        }),
       });
 
       const data = await res.json();
@@ -32,7 +66,6 @@ function SignupForm() {
         return;
       }
 
-      // After successful signup, go to onboarding to complete business profile
       router.push("/onboarding");
       router.refresh();
     } catch {
@@ -43,90 +76,303 @@ function SignupForm() {
   };
 
   return (
-    <div className="card login-signup-card shadow-lg mb-0">
-      <div className="card-body px-md-5 py-5">
-        <div className="mb-5">
-          <h6 className="h3">Create account</h6>
-          <p className="text-muted mb-0">Made with love by developers for developers.</p>
+    <div>
+      <div style={{ marginBottom: 22 }}>
+        <h2
+          style={{
+            fontSize: 26,
+            fontWeight: 800,
+            color: "#0f172a",
+            letterSpacing: "-0.02em",
+            margin: 0,
+          }}
+        >
+          Create your account
+        </h2>
+        <p style={{ fontSize: 13.5, color: "#64748b", marginTop: 6, marginBottom: 0 }}>
+          Start billing and tracking your business in under 2 minutes.
+        </p>
+      </div>
+
+      {/* Google Signup Button */}
+      <GoogleAuthButton
+        label="Sign up with Google"
+        redirect="/onboarding"
+        loading={googleLoading}
+        onClickStart={() => setGoogleLoading(true)}
+      />
+
+      <AuthDivider label="or register with email or phone" />
+
+      <form onSubmit={handleSignup} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+        {/* Full Name */}
+        <div>
+          <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#334155", marginBottom: 6 }}>
+            Full Name
+          </label>
+          <div style={{ position: "relative" }}>
+            <div style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#94a3b8", display: "flex" }}>
+              <User size={16} />
+            </div>
+            <input
+              type="text"
+              placeholder="e.g. Rajesh Kumar"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+              autoFocus
+              style={{
+                width: "100%",
+                height: 44,
+                paddingLeft: 42,
+                paddingRight: 14,
+                borderRadius: 12,
+                border: "1.5px solid #e2e8f0",
+                background: "#f8fafc",
+                color: "#0f172a",
+                fontSize: 14,
+                outline: "none",
+              }}
+              className="focus:!bg-white focus:!border-[#6730e3]"
+            />
+          </div>
         </div>
 
-        <form className="login-signup-form" onSubmit={handleSignup}>
-          <div className="form-group mb-3">
-            <label className="pb-1">Your Name</label>
-            <div className="input-group input-group-merge">
-              <div className="input-icon">
-                <span className="ti-user color-primary"></span>
+        {/* Email / Phone Switch */}
+        <div>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
+            <label style={{ fontSize: 12, fontWeight: 700, color: "#334155", margin: 0 }}>
+              {method === "email" ? "Work Email" : "Phone Number"}
+            </label>
+            <button
+              type="button"
+              onClick={() => {
+                setMethod((m) => (m === "email" ? "phone" : "email"));
+                setIdentifier("");
+              }}
+              style={{
+                border: "none",
+                background: "transparent",
+                color: "#6730e3",
+                fontSize: 11.5,
+                fontWeight: 700,
+                cursor: "pointer",
+                padding: 0,
+              }}
+            >
+              Use {method === "email" ? "phone" : "email"} instead
+            </button>
+          </div>
+          <div style={{ position: "relative" }}>
+            <div style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#94a3b8", display: "flex" }}>
+              {method === "email" ? <Mail size={16} /> : <Phone size={16} />}
+            </div>
+            <input
+              type={method === "email" ? "email" : "tel"}
+              placeholder={method === "email" ? "name@company.com" : "+91 98765 43210"}
+              value={identifier}
+              onChange={(e) => setIdentifier(e.target.value)}
+              required
+              style={{
+                width: "100%",
+                height: 44,
+                paddingLeft: 42,
+                paddingRight: 14,
+                borderRadius: 12,
+                border: "1.5px solid #e2e8f0",
+                background: "#f8fafc",
+                color: "#0f172a",
+                fontSize: 14,
+                outline: "none",
+              }}
+              className="focus:!bg-white focus:!border-[#6730e3]"
+            />
+          </div>
+        </div>
+
+        {/* Password + Strength Meter */}
+        <div>
+          <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#334155", marginBottom: 6 }}>
+            Password
+          </label>
+          <div style={{ position: "relative" }}>
+            <div style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#94a3b8", display: "flex" }}>
+              <Lock size={16} />
+            </div>
+            <input
+              type={showPassword ? "text" : "password"}
+              placeholder="Minimum 6 characters"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              minLength={6}
+              style={{
+                width: "100%",
+                height: 44,
+                paddingLeft: 42,
+                paddingRight: 44,
+                borderRadius: 12,
+                border: "1.5px solid #e2e8f0",
+                background: "#f8fafc",
+                color: "#0f172a",
+                fontSize: 14,
+                outline: "none",
+              }}
+              className="focus:!bg-white focus:!border-[#6730e3]"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((s) => !s)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              style={{
+                position: "absolute",
+                right: 10,
+                top: "50%",
+                transform: "translateY(-50%)",
+                border: "none",
+                background: "transparent",
+                color: "#94a3b8",
+                cursor: "pointer",
+                padding: 4,
+                display: "flex",
+              }}
+            >
+              {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+            </button>
+          </div>
+          {password.length > 0 && (
+            <div style={{ marginTop: 8, display: "flex", alignItems: "center", gap: 8 }}>
+              <div style={{ flex: 1, display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 4 }}>
+                {[1, 2, 3, 4].map((level) => (
+                  <div
+                    key={level}
+                    style={{
+                      height: 4,
+                      borderRadius: 99,
+                      background: level <= strength.score ? strength.color : "#e2e8f0",
+                      transition: "background 0.2s",
+                    }}
+                  />
+                ))}
               </div>
-              <input
-                type="text"
-                className="form-control"
-                placeholder="Enter your name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-                autoFocus
-              />
+              <span style={{ fontSize: 11, fontWeight: 700, color: strength.color, minWidth: 42, textAlign: "right" }}>
+                {strength.label}
+              </span>
             </div>
-          </div>
+          )}
+        </div>
 
-          <div className="form-group mb-3">
-            <label className="pb-1">Email or Phone Number</label>
-            <div className="input-group input-group-merge">
-              <div className="input-icon">
-                <span className="ti-email color-primary"></span>
-              </div>
-              <input
-                type="text"
-                className="form-control"
-                placeholder="Enter your email or phone"
-                value={identifier}
-                onChange={(e) => setIdentifier(e.target.value)}
-                required
-              />
-            </div>
-          </div>
+        {/* Terms */}
+        <label
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            fontSize: 12,
+            color: "#475569",
+            cursor: "pointer",
+            marginTop: 2,
+          }}
+        >
+          <input
+            type="checkbox"
+            checked={agreed}
+            onChange={(e) => setAgreed(e.target.checked)}
+            required
+            style={{ accentColor: "#6730e3", width: 15, height: 15 }}
+          />
+          <span>
+            I agree to the{" "}
+            <Link href="#" style={{ color: "#6730e3", fontWeight: 700, textDecoration: "none" }}>
+              Terms &amp; Privacy Policy
+            </Link>
+          </span>
+        </label>
 
-          <div className="form-group mb-3">
-            <label className="pb-1">Password</label>
-            <div className="input-group input-group-merge">
-              <div className="input-icon">
-                <span className="ti-lock color-primary"></span>
-              </div>
-              <input
-                type="password"
-                className="form-control"
-                placeholder="Enter your password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                minLength={6}
-              />
-            </div>
-          </div>
-
-          <div className="my-4">
-            <div className="custom-control custom-checkbox mb-3">
-              <input type="checkbox" className="custom-control-input" id="check-terms" required />
-              <label className="custom-control-label" htmlFor="check-terms">
-                I agree to the <Link href="#">terms and conditions</Link>
-              </label>
-            </div>
-          </div>
-
-          {error && <p className="small text-danger mb-2">{error}</p>}
-
-          <button
-            type="submit"
-            disabled={loading || identifier.length < 5 || !name || password.length < 6}
-            className="btn btn-lg d-block w-100 solid-btn border-radius mt-4 mb-3"
+        {error && (
+          <div
+            style={{
+              display: "flex",
+              alignItems: "flex-start",
+              gap: 8,
+              padding: "11px 13px",
+              borderRadius: 12,
+              background: "#fff1f2",
+              border: "1px solid #fecdd3",
+              color: "#be123c",
+              fontSize: 12.5,
+              fontWeight: 500,
+            }}
           >
-            {loading ? "Creating account..." : "Sign up"}
-          </button>
-        </form>
+            <AlertCircle size={16} style={{ flexShrink: 0, marginTop: 1 }} />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <button
+          type="submit"
+          disabled={loading || !agreed || identifier.trim().length < 5 || !name.trim() || password.length < 6}
+          style={{
+            width: "100%",
+            height: 48,
+            borderRadius: 12,
+            border: "none",
+            background: "linear-gradient(135deg, #6730e3 0%, #2563eb 100%)",
+            color: "#ffffff",
+            fontSize: 14.5,
+            fontWeight: 700,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 8,
+            cursor: loading ? "not-allowed" : "pointer",
+            boxShadow: "0 10px 24px rgba(103, 48, 227, 0.28)",
+            opacity: loading || !agreed || identifier.trim().length < 5 || !name.trim() || password.length < 6 ? 0.65 : 1,
+            marginTop: 4,
+          }}
+        >
+          {loading ? (
+            <>
+              <Loader2 size={17} className="animate-spin" /> Creating account...
+            </>
+          ) : (
+            <>
+              Create Free Account <ArrowRight size={16} />
+            </>
+          )}
+        </button>
+      </form>
+
+      <div
+        style={{
+          marginTop: 20,
+          paddingTop: 18,
+          borderTop: "1px solid #f1f5f9",
+          fontSize: 13,
+          color: "#64748b",
+          textAlign: "center",
+        }}
+      >
+        Already have an account?{" "}
+        <Link href="/login" style={{ color: "#6730e3", fontWeight: 700, textDecoration: "none" }}>
+          Sign in
+        </Link>
       </div>
-      <div className="card-footer px-md-5 bg-transparent border-top">
-        <small>Already have an account?</small>
-        <Link href="/login" className="small"> Sign in</Link>
+
+      <div
+        style={{
+          marginTop: 12,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 6,
+          fontSize: 11,
+          color: "#94a3b8",
+          fontWeight: 600,
+        }}
+      >
+        <ShieldCheck size={13} color="#10b981" />
+        No credit card required · Free onboarding
       </div>
     </div>
   );
@@ -134,41 +380,13 @@ function SignupForm() {
 
 export function SignupView() {
   return (
-    <>
-      <section
-        className="hero-section ptb-100 background-img full-screen"
-        style={{ background: "url('/assets/hero-bg-1.jpg') no-repeat center center / cover" }}
-      >
-        <div className="container">
-          <div className="row align-items-center justify-content-between pt-5 pt-sm-5 pt-md-5 pt-lg-0">
-            <div className="col-md-7 col-lg-6">
-              <div className="hero-content-left text-white">
-                <h1 className="text-white">Create Your Account</h1>
-                <p className="lead">
-                  Keep your face always toward the sunshine - and shadows will fall behind you.
-                </p>
-                <div className="mt-5">
-                  <Link href="/" className="btn btn-outline-light">
-                    &larr; Back to Home
-                  </Link>
-                </div>
-              </div>
-            </div>
-            <div className="col-md-5 col-lg-5">
-              <Suspense
-                fallback={
-                  <div className="text-center text-white p-5">Loading...</div>
-                }
-              >
-                <SignupForm />
-              </Suspense>
-            </div>
-          </div>
-        </div>
-        <div className="bottom-img-absolute">
-          <img src="/assets/hero-bg-shape-1.svg" alt="wave shape" className="img-fluid" />
-        </div>
-      </section>
-    </>
+    <AuthShell
+      headline="Launch your modern GST billing workspace."
+      description="Join businesses simplifying invoicing, party udhaar ledgers, stock management, and tax filings in one streamlined dashboard."
+    >
+      <Suspense fallback={<div style={{ textAlign: "center", padding: 32, color: "#64748b" }}>Loading...</div>}>
+        <SignupForm />
+      </Suspense>
+    </AuthShell>
   );
 }

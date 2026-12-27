@@ -1,16 +1,35 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { 
-  Receipt, 
-  Plus, 
-  Search, 
+import {
+  Receipt,
+  Plus,
+  Search,
+  Download,
+  IndianRupee,
+  CheckCircle2,
+  Clock,
+  AlertCircle,
+  Printer,
+  FileText,
 } from "lucide-react";
 import { StatusBadge } from "@/features/dashboard/components/DashboardUI";
 
+interface InvoiceRow {
+  id: string;
+  invoiceNo: string;
+  createdAt: string;
+  billingType?: string;
+  taxableAmount: number;
+  totalAmount: number;
+  paidAmount?: number;
+  status: string;
+  client?: { name?: string; gstin?: string };
+}
+
 export function InvoicesView() {
-  const [invoices, setInvoices] = useState<any[]>([]);
+  const [invoices, setInvoices] = useState<InvoiceRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState("");
   const [search, setSearch] = useState("");
@@ -32,122 +51,156 @@ export function InvoicesView() {
     loadInvoices();
   }, [statusFilter]);
 
-  const filteredInvoices = invoices.filter((inv) => {
-    if (!search) return true;
-    const s = search.toLowerCase();
-    return (
-      inv.invoiceNo.toLowerCase().includes(s) ||
-      inv.client?.name?.toLowerCase().includes(s) ||
-      inv.client?.gstin?.toLowerCase().includes(s)
+  const filteredInvoices = useMemo(() => {
+    if (!search.trim()) return invoices;
+    const s = search.trim().toLowerCase();
+    return invoices.filter(
+      (inv) =>
+        inv.invoiceNo.toLowerCase().includes(s) ||
+        inv.client?.name?.toLowerCase().includes(s) ||
+        inv.client?.gstin?.toLowerCase().includes(s)
     );
-  });
+  }, [invoices, search]);
+
+  const stats = useMemo(() => {
+    const totalVal = filteredInvoices.reduce((s, i) => s + (i.totalAmount || 0), 0);
+    const paidCount = filteredInvoices.filter((i) => i.status === "paid").length;
+    const partialCount = filteredInvoices.filter((i) => i.status === "partially_paid").length;
+    const pendingCount = filteredInvoices.filter(
+      (i) => i.status === "pending" || i.status === "unpaid"
+    ).length;
+    return { totalVal, paidCount, partialCount, pendingCount };
+  }, [filteredInvoices]);
+
+  const exportCsv = () => {
+    const csv = [
+      ["Invoice No", "Date", "Customer", "GSTIN", "Type", "Taxable (INR)", "Total (INR)", "Status"],
+      ...filteredInvoices.map((inv) => [
+        inv.invoiceNo,
+        new Date(inv.createdAt).toLocaleDateString("en-IN"),
+        inv.client?.name || "Client",
+        inv.client?.gstin || "",
+        inv.billingType || "B2B",
+        String(inv.taxableAmount),
+        String(inv.totalAmount),
+        inv.status,
+      ]),
+    ]
+      .map((r) => r.map((v) => `"${v.replace(/"/g, '""')}"`).join(","))
+      .join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "invoices-export.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-      {/* Title & Actions */}
-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
-        <div>
-          <h1
-            style={{
-              fontFamily: "var(--font-montserrat), Montserrat, sans-serif",
-              fontSize: 22,
-              fontWeight: 800,
-              color: "#1f2029",
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              margin: 0,
-            }}
-          >
-            <Receipt className="w-5 h-5" style={{ color: "#6730e3" }} /> GST Billing & Sales Invoices
-          </h1>
-          <p style={{ fontSize: 13, color: "#999", marginTop: 4 }}>
-            Manage tax bills, track payment settlements, and export GST compliance data.
-          </p>
+    <div className="space-y-6">
+      {/* Executive Hero Banner */}
+      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0f1117] via-[#171b2d] to-[#1e1b4b] p-6 sm:p-7 text-white shadow-xl border border-white/10">
+        <div className="pointer-events-none absolute -top-20 -right-20 w-72 h-72 rounded-full bg-indigo-500/25 blur-3xl" />
+        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[10px] font-bold uppercase tracking-wider text-indigo-200 mb-2.5">
+              <Receipt className="w-3 h-3 text-cyan-300" /> GST Billing Suite
+            </span>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+              GST Billing &amp; Sales Invoices
+            </h1>
+            <p className="text-sm text-slate-300/90 mt-1">
+              Manage tax invoices, track payment settlements, and export GST-ready records.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2.5">
+            <button
+              onClick={exportCsv}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs sm:text-sm font-semibold cursor-pointer"
+            >
+              <Download className="w-4 h-4" /> Export CSV
+            </button>
+            <Link
+              href="/invoices/new?clear=true"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white text-slate-900 hover:bg-slate-100 text-xs sm:text-sm font-bold shadow-lg transition-all active:scale-[0.98]"
+            >
+              <Plus className="w-4 h-4 text-[#6730e3]" /> Create GST Invoice
+            </Link>
+          </div>
         </div>
+      </section>
 
-        <Link
-          href="/invoices/new"
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 6,
-            padding: "10px 18px",
-            borderRadius: 10,
-            fontSize: 13,
-            fontWeight: 700,
-            fontFamily: "var(--font-montserrat), sans-serif",
-            background: "linear-gradient(135deg, #6730e3, #2563eb)",
-            color: "#fff",
-            textDecoration: "none",
-            boxShadow: "0 4px 14px rgba(103,48,227,0.3)",
-          }}
-        >
-          <Plus className="w-4 h-4" /> Create GST Invoice
-        </Link>
+      {/* KPI Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex items-center justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total Billed</p>
+            <p className="text-2xl font-extrabold text-slate-900 mt-1 tabular-nums">
+              ₹{Math.round(stats.totalVal).toLocaleString("en-IN")}
+            </p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+            <IndianRupee className="w-5 h-5" />
+          </div>
+        </div>
+        <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex items-center justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Paid</p>
+            <p className="text-2xl font-extrabold text-emerald-600 mt-1 tabular-nums">{stats.paidCount}</p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+            <CheckCircle2 className="w-5 h-5" />
+          </div>
+        </div>
+        <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex items-center justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Partially Paid</p>
+            <p className="text-2xl font-extrabold text-amber-600 mt-1 tabular-nums">{stats.partialCount}</p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+            <Clock className="w-5 h-5" />
+          </div>
+        </div>
+        <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex items-center justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Pending</p>
+            <p className="text-2xl font-extrabold text-rose-600 mt-1 tabular-nums">{stats.pendingCount}</p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+            <AlertCircle className="w-5 h-5" />
+          </div>
+        </div>
       </div>
 
       {/* Filter Tabs & Search Bar */}
-      <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 12,
-          background: "#fff",
-          border: "1px solid #e8ecf1",
-          padding: 14,
-          borderRadius: 14,
-          boxShadow: "0 2px 8px rgba(0,0,0,0.03)",
-        }}
-      >
-        <div style={{ position: "relative", width: "100%", maxWidth: 320 }}>
-          <Search className="w-4 h-4" style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "#aaa" }} />
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white border border-slate-200/80 p-4 rounded-2xl shadow-sm">
+        <div className="relative w-full lg:max-w-sm">
+          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
-            placeholder="Search by Invoice No, Customer, GSTIN..."
+            placeholder="Search Invoice No, Customer, GSTIN..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            style={{
-              width: "100%",
-              background: "#f8f9fa",
-              border: "1px solid #e8ecf1",
-              borderRadius: 10,
-              paddingLeft: 36,
-              paddingRight: 12,
-              paddingTop: 9,
-              paddingBottom: 9,
-              fontSize: 13,
-              color: "#333",
-              outline: "none",
-            }}
+            className="w-full h-10 bg-slate-50/80 focus:bg-white border border-slate-200 rounded-xl pl-10 pr-4 text-sm text-slate-900 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15"
           />
         </div>
 
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+        <div className="flex flex-wrap gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200/70 self-start lg:self-auto">
           {[
-            { label: "All Invoices", value: "", activeColor: "#6730e3" },
-            { label: "Paid", value: "paid", activeColor: "#2e7d32" },
-            { label: "Partial", value: "partially_paid", activeColor: "#e65100" },
-            { label: "Pending", value: "pending", activeColor: "#c62828" },
+            { label: "All Invoices", value: "" },
+            { label: "Paid", value: "paid" },
+            { label: "Partial", value: "partially_paid" },
+            { label: "Pending", value: "pending" },
           ].map((btn) => (
             <button
               key={btn.value}
               onClick={() => setStatusFilter(btn.value)}
-              style={{
-                padding: "7px 14px",
-                borderRadius: 10,
-                fontSize: 12,
-                fontWeight: 700,
-                fontFamily: "var(--font-montserrat), sans-serif",
-                border: "1px solid",
-                cursor: "pointer",
-                transition: "all 0.2s",
-                ...(statusFilter === btn.value
-                  ? { background: btn.activeColor, color: "#fff", borderColor: btn.activeColor, boxShadow: `0 3px 10px ${btn.activeColor}30` }
-                  : { background: "#f8f9fa", color: "#6c757d", borderColor: "#e8ecf1" }),
-              }}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                statusFilter === btn.value
+                  ? "bg-white text-slate-900 shadow-xs ring-1 ring-slate-200/70"
+                  : "text-slate-500 hover:text-slate-800"
+              }`}
             >
               {btn.label}
             </button>
@@ -155,103 +208,84 @@ export function InvoicesView() {
         </div>
       </div>
 
-      {/* Invoices List Table */}
-      <div
-        style={{
-          background: "#fff",
-          border: "1px solid #e8ecf1",
-          borderRadius: 14,
-          overflow: "hidden",
-          boxShadow: "0 2px 12px rgba(0,0,0,0.04)",
-        }}
-      >
+      {/* Invoices Table */}
+      <div className="bg-white border border-slate-200/80 rounded-2xl overflow-hidden shadow-sm">
         {loading ? (
-          <div style={{ padding: 48, textAlign: "center", fontSize: 13, color: "#999" }}>Loading invoices...</div>
+          <div className="p-16 text-center text-sm text-slate-400">Loading invoices...</div>
         ) : filteredInvoices.length === 0 ? (
-          <div style={{ padding: 48, textAlign: "center", color: "#999" }}>
-            <Receipt className="w-10 h-10" style={{ color: "#ddd", margin: "0 auto 8px" }} />
-            <p style={{ fontSize: 13 }}>No invoices found.</p>
+          <div className="p-16 text-center">
+            <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-500 flex items-center justify-center mx-auto mb-3">
+              <FileText className="w-6 h-6" />
+            </div>
+            <p className="text-sm font-bold text-slate-800">No invoices found</p>
+            <p className="text-xs text-slate-500 mt-1 mb-5">
+              Create your first GST invoice to start tracking sales and payments.
+            </p>
+            <Link
+              href="/invoices/new?clear=true"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-[#6730e3] to-[#2563eb] text-white text-xs font-bold shadow-md"
+            >
+              <Plus className="w-4 h-4" /> New Invoice
+            </Link>
           </div>
         ) : (
-          <div className="overflow-x-auto w-full no-scrollbar pb-2">
-            <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left", minWidth: "800px" }}>
+          <div className="overflow-x-auto w-full">
+            <table className="w-full text-left border-collapse min-w-[820px]">
               <thead>
-                <tr
-                  style={{
-                    fontSize: 11,
-                    fontWeight: 600,
-                    color: "#999",
-                    background: "#fafbfc",
-                    borderBottom: "1px solid #f0f0f0",
-                    textTransform: "uppercase",
-                    letterSpacing: "0.05em",
-                  }}
-                >
-                  <th className="whitespace-nowrap" style={{ padding: "12px 16px" }}>Invoice No</th>
-                  <th className="whitespace-nowrap" style={{ padding: "12px 16px" }}>Date</th>
-                  <th className="whitespace-nowrap" style={{ padding: "12px 16px" }}>Customer Party</th>
-                  <th className="whitespace-nowrap" style={{ padding: "12px 16px" }}>GST Type</th>
-                  <th className="whitespace-nowrap" style={{ padding: "12px 16px", textAlign: "right" }}>Taxable</th>
-                  <th className="whitespace-nowrap" style={{ padding: "12px 16px", textAlign: "right" }}>Total Amount</th>
-                  <th className="whitespace-nowrap" style={{ padding: "12px 16px", textAlign: "center" }}>Status</th>
-                  <th className="whitespace-nowrap" style={{ padding: "12px 16px", textAlign: "right" }}>Action</th>
+                <tr className="text-[11px] font-bold text-slate-400 bg-slate-50/90 border-b border-slate-200/70 uppercase tracking-wider">
+                  <th className="py-3.5 px-5 whitespace-nowrap">Invoice No</th>
+                  <th className="py-3.5 px-4 whitespace-nowrap">Date</th>
+                  <th className="py-3.5 px-4 whitespace-nowrap">Customer Party</th>
+                  <th className="py-3.5 px-4 whitespace-nowrap">Type</th>
+                  <th className="py-3.5 px-4 text-right whitespace-nowrap">Taxable</th>
+                  <th className="py-3.5 px-4 text-right whitespace-nowrap">Total Amount</th>
+                  <th className="py-3.5 px-4 text-center whitespace-nowrap">Status</th>
+                  <th className="py-3.5 px-5 text-right whitespace-nowrap">Action</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-slate-100 text-sm">
                 {filteredInvoices.map((inv) => (
-                  <tr key={inv.id} style={{ borderBottom: "1px solid #f8f8f8", fontSize: 13, transition: "background 0.15s" }}>
-                    <td className="whitespace-nowrap" style={{ padding: "14px 16px", fontFamily: "monospace", fontWeight: 700, color: "#6730e3" }}>
-                      {inv.invoiceNo}
+                  <tr key={inv.id} className="hover:bg-slate-50/80 transition-colors">
+                    <td className="py-4 px-5 whitespace-nowrap">
+                      <span className="inline-flex items-center gap-1.5 font-mono font-bold text-[#6730e3]">
+                        <Receipt className="w-3.5 h-3.5" /> {inv.invoiceNo}
+                      </span>
                     </td>
-                    <td className="whitespace-nowrap" style={{ padding: "14px 16px", color: "#999" }}>
-                      {new Date(inv.createdAt).toLocaleDateString("en-IN")}
+                    <td className="py-4 px-4 whitespace-nowrap text-xs text-slate-500 font-medium">
+                      {new Date(inv.createdAt).toLocaleDateString("en-IN", {
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric",
+                      })}
                     </td>
-                    <td className="whitespace-nowrap" style={{ padding: "14px 16px" }}>
-                      <div style={{ fontWeight: 700, color: "#333" }}>{inv.client?.name || "Client"}</div>
+                    <td className="py-4 px-4 whitespace-nowrap">
+                      <div className="font-bold text-slate-900">{inv.client?.name || "Client"}</div>
                       {inv.client?.gstin && (
-                        <div style={{ fontSize: 10, fontFamily: "monospace", color: "#2e7d32" }}>GSTIN: {inv.client.gstin}</div>
+                        <div className="text-[10px] font-mono text-emerald-700 mt-0.5">
+                          GSTIN: {inv.client.gstin}
+                        </div>
                       )}
                     </td>
-                    <td className="whitespace-nowrap" style={{ padding: "14px 16px" }}>
-                      <span
-                        style={{
-                          padding: "3px 8px",
-                          borderRadius: 6,
-                          fontSize: 10,
-                          fontWeight: 700,
-                          background: "#f3f0ff",
-                          color: "#6730e3",
-                          border: "1px solid #e0d5ff",
-                        }}
-                      >
+                    <td className="py-4 px-4 whitespace-nowrap">
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/70">
                         {inv.billingType || "B2B"}
                       </span>
                     </td>
-                    <td className="whitespace-nowrap" style={{ padding: "14px 16px", textAlign: "right", color: "#666" }}>
+                    <td className="py-4 px-4 whitespace-nowrap text-right text-slate-600 tabular-nums text-xs font-semibold">
                       ₹{inv.taxableAmount.toLocaleString("en-IN")}
                     </td>
-                    <td className="whitespace-nowrap" style={{ padding: "14px 16px", textAlign: "right", fontWeight: 800, color: "#1f2029" }}>
+                    <td className="py-4 px-4 whitespace-nowrap text-right font-extrabold text-slate-900 tabular-nums">
                       ₹{inv.totalAmount.toLocaleString("en-IN")}
                     </td>
-                    <td className="whitespace-nowrap" style={{ padding: "14px 16px", textAlign: "center" }}>
+                    <td className="py-4 px-4 whitespace-nowrap text-center">
                       <StatusBadge status={inv.status} />
                     </td>
-                    <td className="whitespace-nowrap" style={{ padding: "14px 16px", textAlign: "right" }}>
+                    <td className="py-4 px-5 whitespace-nowrap text-right">
                       <Link
                         href={`/invoices/${inv.id}`}
-                        style={{
-                          padding: "6px 12px",
-                          borderRadius: 8,
-                          fontSize: 12,
-                          fontWeight: 700,
-                          fontFamily: "var(--font-montserrat), sans-serif",
-                          background: "#f3f0ff",
-                          color: "#6730e3",
-                          border: "1px solid #e0d5ff",
-                          textDecoration: "none",
-                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-900 hover:bg-[#6730e3] text-white transition-colors"
                       >
-                        View & Print
+                        <Printer className="w-3.5 h-3.5" /> View &amp; Print
                       </Link>
                     </td>
                   </tr>

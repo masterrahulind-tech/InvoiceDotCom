@@ -1,20 +1,23 @@
 "use client";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { 
-  LayoutDashboard, 
-  Receipt, 
-  Package, 
-  Users, 
-  Wallet, 
-  FilePieChart, 
-  Settings, 
-  Plus, 
+import {
+  LayoutDashboard,
+  Receipt,
+  Package,
+  Users,
+  Wallet,
+  FilePieChart,
+  Settings,
+  Plus,
   Building2,
   Bell,
   Search,
-  LogOut
+  LogOut,
+  ShieldCheck,
+  Loader2,
 } from "lucide-react";
 import { CommandPalette } from "@/components/CommandPalette";
 import dynamic from "next/dynamic";
@@ -32,217 +35,161 @@ export default function AppLayout({
   const pathname = usePathname();
   const [businessName, setBusinessName] = useState("Loading...");
   const [gstin, setGstin] = useState("...");
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
-    async function fetchProfile() {
+    async function fetchHeaderData() {
       try {
-        const res = await fetch("/api/business-profiles");
-        if (!res.ok) return;
-        const text = await res.text();
-        if (!text) return;
-        const data = JSON.parse(text);
-        
-        if (data.profiles && data.profiles.length > 0) {
-          setBusinessName(data.profiles[0].businessName || "My Business");
-          setGstin(data.profiles[0].gstin || "N/A");
+        const [profileRes, sessionRes] = await Promise.all([
+          fetch("/api/business-profiles"),
+          fetch("/api/auth/session"),
+        ]);
+
+        if (profileRes.ok) {
+          const text = await profileRes.text();
+          if (text) {
+            const data = JSON.parse(text);
+            if (data.profiles && data.profiles.length > 0) {
+              setBusinessName(data.profiles[0].businessName || "My Business");
+              setGstin(data.profiles[0].gstin || "N/A");
+            }
+          }
+        }
+
+        if (sessionRes.ok) {
+          const sData = await sessionRes.json();
+          if (sData?.user?.systemRole === "SUPER_ADMIN") {
+            setIsSuperAdmin(true);
+          }
         }
       } catch (err) {
-        console.error("Failed to load business profile for header", err);
+        console.error("Failed to load header data", err);
       }
     }
-    fetchProfile();
+    fetchHeaderData();
   }, []);
 
   const navItems = [
     { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-    { name: "GST Invoices", href: "/invoices", icon: Receipt },
+    { name: "Properties", href: "/properties", icon: Building2 },
+    { name: "Leads & Customers", href: "/parties", icon: Users },
     { name: "Inventory", href: "/inventory", icon: Package },
-    { name: "Parties (CRM)", href: "/parties", icon: Users },
+    { name: "Transactions", href: "/transactions", icon: Wallet },
+    { name: "Invoices", href: "/invoices", icon: Receipt },
     { name: "Expenses", href: "/expenses", icon: Wallet },
-    { name: "GST Reports", href: "/reports/gst", icon: FilePieChart },
+    { name: "Commissions", href: "/commissions", icon: FilePieChart },
+    { name: "Reports", href: "/reports", icon: FilePieChart },
     { name: "Settings", href: "/settings", icon: Settings },
   ];
 
   const openSearch = () => {
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true }));
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }));
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "k", metaKey: true }));
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true }));
+  };
+
+  const handleLogout = async () => {
+    setLoggingOut(true);
+    await fetch("/api/auth/logout", { method: "POST" });
+    window.location.href = "/login";
   };
 
   return (
-    <div className="min-h-screen flex flex-col print:bg-white" style={{ fontFamily: "var(--font-open-sans), 'Open Sans', sans-serif", background: "#f4f7fa" }}>
-      {/* ═══════ Top Header ═══════ */}
-      <header
-        className="sticky top-0 z-40 print:hidden"
-        style={{
-          background: "#fff",
-          borderBottom: "1px solid #e8ecf1",
-          boxShadow: "0 2px 12px rgba(0,0,0,0.04)",
-        }}
-      >
-        <div className="px-3 sm:px-5" style={{ maxWidth: 1200, margin: "0 auto" }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", height: 64 }}>
-            {/* Brand + Profile */}
-            <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-              <Link href="/dashboard" style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none" }}>
-                <div
-                  style={{
-                    width: 38,
-                    height: 38,
-                    borderRadius: 10,
-                    background: "linear-gradient(135deg, #6730e3, #2563eb)",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    boxShadow: "0 4px 12px rgba(103,48,227,0.3)",
-                    flexShrink: 0,
-                  }}
-                >
+    <div
+      className="min-h-screen flex flex-col bg-[#f4f6fb] print:bg-white"
+      style={{ fontFamily: "var(--font-open-sans), 'Open Sans', sans-serif" }}
+    >
+      {/* ═══════ Sticky Glass Header ═══════ */}
+      <header className="sticky top-0 z-40 print:hidden bg-white/90 backdrop-blur-xl border-b border-slate-200/80 shadow-[0_2px_16px_rgba(15,23,42,0.04)]">
+        <div className="max-w-[1320px] mx-auto px-3 sm:px-6">
+          <div className="flex items-center justify-between h-[66px] gap-3">
+            {/* Brand + Active Business Pill */}
+            <div className="flex items-center gap-4 min-w-0">
+              <Link href="/dashboard" className="flex items-center gap-2.5 shrink-0 group">
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#6730e3] via-indigo-600 to-[#2563eb] flex items-center justify-center shadow-lg shadow-indigo-500/25 ring-1 ring-white/25 transition-transform group-hover:scale-105">
                   <Receipt className="w-[18px] h-[18px] text-white" />
                 </div>
-                <div className="hidden sm:flex" style={{ flexDirection: "column" }}>
+                <div className="hidden sm:flex flex-col">
                   <span
-                    style={{
-                      fontFamily: "var(--font-montserrat), Montserrat, sans-serif",
-                      fontWeight: 800,
-                      fontSize: 17,
-                      color: "#1f2029",
-                      letterSpacing: "-0.3px",
-                    }}
+                    className="text-[17px] font-extrabold text-slate-900 tracking-tight leading-none"
+                    style={{ fontFamily: "var(--font-montserrat), Montserrat, sans-serif" }}
                   >
-                    Invoice<span style={{ fontWeight: 400, color: "#6730e3" }}>DotCom</span>
+                    Invoice<span className="font-normal text-[#6730e3]">DotCom</span>
                   </span>
-                  <span style={{ fontSize: 10, fontWeight: 600, color: "#6730e3", textTransform: "uppercase", letterSpacing: "0.05em", whiteSpace: "nowrap" }}>
-                    Vyapar & Khatabook Edition
+                  <span className="text-[10px] font-bold text-[#6730e3] uppercase tracking-[0.06em] mt-0.5 whitespace-nowrap">
+                    Vyapar &amp; Khatabook Edition
                   </span>
                 </div>
               </Link>
 
-              {/* Active Business Pill — desktop only */}
-              <div
-                className="hidden lg:flex"
-                style={{
-                  alignItems: "center",
-                  gap: 8,
-                  marginLeft: 16,
-                  paddingLeft: 16,
-                  borderLeft: "1px solid #e8ecf1",
-                  fontSize: 12,
-                  color: "#6c757d",
-                }}
-              >
-                <Building2 className="w-[14px] h-[14px]" style={{ color: "#6730e3" }} />
-                <span style={{ fontWeight: 600, color: "#1f2029" }}>{businessName}</span>
-                {gstin !== "N/A" && gstin !== "" && (
-                  <span
-                    style={{
-                      fontSize: 10,
-                      background: "#f3f0ff",
-                      color: "#6730e3",
-                      fontFamily: "monospace",
-                      padding: "2px 8px",
-                      borderRadius: 4,
-                      border: "1px solid #e0d5ff",
-                    }}
-                  >
-                    {gstin}
+              {/* Active Business Pill */}
+              <div className="hidden lg:flex items-center gap-2 pl-4 border-l border-slate-200 text-xs min-w-0">
+                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-50 border border-slate-200/80">
+                  <Building2 className="w-3.5 h-3.5 text-[#6730e3] shrink-0" />
+                  <span className="font-bold text-slate-900 truncate max-w-[160px]">
+                    {businessName}
                   </span>
-                )}
+                  {gstin !== "N/A" && gstin !== "" && gstin !== "..." && (
+                    <span className="text-[10px] font-mono font-semibold bg-violet-50 text-[#6730e3] px-2 py-0.5 rounded-md border border-violet-200/70">
+                      {gstin}
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
 
-            {/* Right Actions */}
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            {/* Right Action Buttons Section */}
+            <div className="flex items-center gap-2 shrink-0">
               <button
                 onClick={openSearch}
-                style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 10,
-                  border: "1px solid #e8ecf1",
-                  background: "#fff",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  cursor: "pointer",
-                  color: "#6c757d",
-                  transition: "all 0.2s",
-                }}
+                className="inline-flex items-center gap-2 h-9 px-2.5 sm:px-3 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white hover:border-indigo-300 text-slate-500 hover:text-indigo-600 transition-all cursor-pointer shadow-xs"
                 title="Search (Ctrl+K)"
               >
                 <Search className="w-4 h-4" />
+                <span className="hidden md:inline text-xs font-medium text-slate-400">
+                  Search...
+                </span>
+                <kbd className="hidden md:inline-flex items-center px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-bold text-slate-400">
+                  ⌘K
+                </kbd>
               </button>
+
               <button
-                style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 10,
-                  border: "1px solid #e8ecf1",
-                  background: "#fff",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  cursor: "pointer",
-                  color: "#6c757d",
-                  position: "relative",
-                }}
+                className="relative inline-flex items-center justify-center w-9 h-9 rounded-xl border border-slate-200 bg-white hover:border-indigo-300 hover:bg-indigo-50/40 text-slate-500 hover:text-indigo-600 transition-all cursor-pointer shadow-xs"
                 title="Notifications"
               >
                 <Bell className="w-4 h-4" />
-                <span
-                  style={{
-                    position: "absolute",
-                    top: 6,
-                    right: 6,
-                    width: 7,
-                    height: 7,
-                    borderRadius: "50%",
-                    background: "#ff416c",
-                    border: "2px solid #fff",
-                  }}
-                />
+                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white" />
               </button>
+
+              {isSuperAdmin && (
+                <Link
+                  href="/admin"
+                  className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-slate-900 hover:bg-indigo-700 text-white text-xs font-bold shadow-md shadow-slate-900/15 transition-all active:scale-[0.98]"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                  <span className="hidden sm:inline">Super Admin</span>
+                </Link>
+              )}
+
               <button
-                onClick={async () => {
-                  await fetch("/api/auth/logout", { method: "POST" });
-                  window.location.href = "/login";
-                }}
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 6,
-                  padding: "8px 16px",
-                  borderRadius: 10,
-                  fontSize: 13,
-                  fontWeight: 700,
-                  fontFamily: "var(--font-montserrat), sans-serif",
-                  background: "#fee2e2",
-                  color: "#dc2626",
-                  textDecoration: "none",
-                  border: "1px solid #fca5a5",
-                  transition: "all 0.2s",
-                  cursor: "pointer",
-                }}
+                onClick={handleLogout}
+                disabled={loggingOut}
+                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/80 text-xs font-bold transition-all cursor-pointer disabled:opacity-60"
+                style={{ fontFamily: "var(--font-montserrat), sans-serif" }}
               >
-                <LogOut className="w-4 h-4" />
+                {loggingOut ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <LogOut className="w-3.5 h-3.5" />
+                )}
                 <span className="hidden sm:inline">Logout</span>
               </button>
+
               <Link
                 href="/invoices/new?clear=true"
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 6,
-                  padding: "8px 16px",
-                  borderRadius: 10,
-                  fontSize: 13,
-                  fontWeight: 700,
-                  fontFamily: "var(--font-montserrat), sans-serif",
-                  background: "linear-gradient(135deg, #6730e3, #2563eb)",
-                  color: "#fff",
-                  textDecoration: "none",
-                  boxShadow: "0 4px 14px rgba(103,48,227,0.3)",
-                  transition: "all 0.2s",
-                }}
+                className="inline-flex items-center gap-1.5 h-9 px-3.5 sm:px-4 rounded-xl bg-gradient-to-r from-[#6730e3] to-[#2563eb] hover:from-[#5a25d1] hover:to-[#1d4ed8] text-white text-xs font-bold shadow-lg shadow-indigo-500/25 transition-all active:scale-[0.98]"
+                style={{ fontFamily: "var(--font-montserrat), sans-serif" }}
               >
                 <Plus className="w-4 h-4" />
                 <span className="hidden sm:inline">New Invoice</span>
@@ -252,34 +199,30 @@ export default function AppLayout({
         </div>
 
         {/* ═══════ Navigation Bar ═══════ */}
-        <div style={{ borderTop: "1px solid #f0f0f0", background: "#fafbfc" }}>
-          <div style={{ maxWidth: 1200, margin: "0 auto", padding: "0 20px" }}>
-            <nav style={{ display: "flex", gap: 2, padding: "8px 0", overflowX: "auto" }} className="no-scrollbar">
+        <div className="border-t border-slate-100 bg-slate-50/70">
+          <div className="max-w-[1320px] mx-auto px-3 sm:px-6">
+            <nav className="flex items-center gap-1 py-2 overflow-x-auto no-scrollbar">
               {navItems.map((item) => {
-                const isActive = pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href));
+                const isActive =
+                  pathname === item.href ||
+                  (item.href !== "/dashboard" && pathname.startsWith(item.href));
                 const Icon = item.icon;
                 return (
                   <Link
                     key={item.name}
                     href={item.href}
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 7,
-                      padding: "8px 14px",
-                      borderRadius: 8,
-                      fontSize: 13,
-                      fontWeight: isActive ? 700 : 500,
-                      fontFamily: "var(--font-montserrat), sans-serif",
-                      whiteSpace: "nowrap",
-                      textDecoration: "none",
-                      transition: "all 0.2s",
-                      background: isActive ? "#f3f0ff" : "transparent",
-                      color: isActive ? "#6730e3" : "#6c757d",
-                      border: isActive ? "1px solid #e0d5ff" : "1px solid transparent",
-                    }}
+                    className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs whitespace-nowrap transition-all border ${
+                      isActive
+                        ? "bg-white text-[#6730e3] font-bold border-indigo-200/80 shadow-xs ring-1 ring-indigo-500/10"
+                        : "bg-transparent text-slate-600 hover:text-slate-900 hover:bg-white/80 font-medium border-transparent"
+                    }`}
+                    style={{ fontFamily: "var(--font-montserrat), sans-serif" }}
                   >
-                    <Icon style={{ width: 16, height: 16, color: isActive ? "#6730e3" : "#aaa" }} />
+                    <Icon
+                      className={`w-3.5 h-3.5 shrink-0 ${
+                        isActive ? "text-[#6730e3]" : "text-slate-400"
+                      }`}
+                    />
                     <span>{item.name}</span>
                   </Link>
                 );
@@ -290,14 +233,11 @@ export default function AppLayout({
       </header>
 
       {/* ═══════ Main Content ═══════ */}
-      <main className="px-3 py-4 sm:px-5 sm:py-6 print:p-0 print:m-0" style={{ flex: 1, maxWidth: 1200, width: "100%", margin: "0 auto" }}>
+      <main className="flex-1 w-full max-w-[1320px] mx-auto px-3 py-5 sm:px-6 sm:py-6 print:p-0 print:m-0">
         {children}
       </main>
 
-      {/* Command Palette Overlay */}
       <CommandPalette />
-
-      {/* Global Barcode Scanner */}
       <GlobalBarcodeScanner />
     </div>
   );

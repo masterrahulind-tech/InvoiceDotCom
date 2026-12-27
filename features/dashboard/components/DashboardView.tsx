@@ -1,531 +1,664 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { 
-  ArrowUpRight, 
-  ArrowDownLeft, 
-  Package, 
-  AlertTriangle, 
-  Users, 
-  Receipt, 
-  Plus, 
-  Wallet, 
+import {
+  Building2,
+  Key,
+  Tag,
+  Home,
+  Briefcase,
+  FileText,
+  Users,
+  Bell,
+  CreditCard,
+  Plus,
+  ArrowRight,
+  ArrowUpRight,
+  Landmark,
+  FileCheck,
+  IndianRupee,
+  Activity,
+  Receipt,
+  CheckCircle2,
+  TrendingUp,
+  BarChart3,
+  Clock,
   Send,
-  Sparkles,
 } from "lucide-react";
-import { KpiCard, DashCard, StatusBadge } from "./DashboardUI";
+import { KpiCard, DashCard } from "./DashboardUI";
 
 export function DashboardView() {
-  const [stats, setStats] = useState<any>({
-    totalSales: 0,
-    paidSales: 0,
-    pendingSales: 0,
-    receivableBalance: 0,
-    payableBalance: 0,
-    inventoryValue: 0,
-    lowStockCount: 0,
-    totalExpenses: 0,
-    recentInvoices: [],
-    topParties: [],
-    lowStockItems: [],
-    loading: true,
-  });
+  const [completedActs, setCompletedActs] = useState<number[]>([]);
+  const [rentTab, setRentTab] = useState<"all" | "due" | "overdue" | "paid">("all");
+  const [remindedName, setRemindedName] = useState<string | null>(null);
 
-  useEffect(() => {
-    async function loadDashboardData() {
-      try {
-        const [invRes, partiesRes, itemsRes, expRes] = await Promise.all([
-          fetch("/api/invoices"),
-          fetch("/api/parties"),
-          fetch("/api/items"),
-          fetch("/api/expenses"),
-        ]);
+  const stats = {
+    totalProperties: 124,
+    propertiesSold: 8,
+    propertiesRented: 31,
+    salesValue: 24500000,
+    monthlyRentExpected: 425000,
+    rentReceived: 370000,
+    pendingReceivables: 55000,
+    overdueRent: 25000,
+    commissionEarned: 185000,
+    commissionPending: 65000,
+  };
 
-        const invData = await invRes.json();
-        const partiesData = await partiesRes.json();
-        const itemsData = await itemsRes.json();
-        const expData = await expRes.json();
+  const rentCollectedPct = Math.round((stats.rentReceived / stats.monthlyRentExpected) * 100);
 
-        const invoices = invData.invoices || [];
-        const totalSales = invoices.reduce((acc: number, inv: any) => acc + inv.totalAmount, 0);
-        const paidSales = invoices.reduce((acc: number, inv: any) => acc + inv.paidAmount, 0);
-        const pendingSales = totalSales - paidSales;
+  const rentRows = [
+    { name: "Rahul", prop: "Flat A-302", date: "05 Sep", amt: 18000, status: "Due" },
+    { name: "Amit", prop: "Shop 12", date: "07 Sep", amt: 25000, status: "Paid" },
+    { name: "Neha", prop: "Flat B-201", date: "10 Sep", amt: 16000, status: "Overdue" },
+  ];
 
-        setStats({
-          totalSales,
-          paidSales,
-          pendingSales,
-          receivableBalance: partiesData.summary?.totalReceivable || 0,
-          payableBalance: partiesData.summary?.totalPayable || 0,
-          inventoryValue: itemsData.summary?.totalStockValuation || 0,
-          lowStockCount: itemsData.summary?.lowStockCount || 0,
-          totalExpenses: expData.summary?.totalExpense || 0,
-          recentInvoices: invoices.slice(0, 5),
-          topParties: (partiesData.parties || []).filter((p: any) => p.calculatedBalance > 0).slice(0, 4),
-          lowStockItems: (itemsData.items || []).filter((i: any) => i.stockQty <= i.lowStockThreshold).slice(0, 4),
-          loading: false,
-        });
-      } catch (e) {
-        console.error("Error loading dashboard data", e);
-        setStats((prev: any) => ({ ...prev, loading: false }));
-      }
-    }
+  const visibleRentRows = rentRows.filter((r) =>
+    rentTab === "all" ? true : r.status.toLowerCase() === rentTab
+  );
 
-    loadDashboardData();
-  }, []);
-
-  if (stats.loading) {
-    return (
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "60vh" }}>
-        <div style={{ textAlign: "center" }}>
-          <div
-            style={{
-              width: 40,
-              height: 40,
-              border: "4px solid #e0d5ff",
-              borderTopColor: "#6730e3",
-              borderRadius: "50%",
-              animation: "spin 0.8s linear infinite",
-              margin: "0 auto 12px",
-            }}
-          />
-          <p style={{ fontSize: 13, color: "#999", fontWeight: 500 }}>Loading Dashboard...</p>
-          <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
-        </div>
-      </div>
+  const toggleActivity = (idx: number) => {
+    setCompletedActs((prev) =>
+      prev.includes(idx) ? prev.filter((i) => i !== idx) : [...prev, idx]
     );
-  }
+  };
+
+  const handleRemind = (name: string) => {
+    setRemindedName(name);
+    setTimeout(() => setRemindedName((cur) => (cur === name ? null : cur)), 2500);
+  };
+
+  const quickActions = [
+    {
+      label: "Add Client",
+      sub: "New lead or buyer",
+      icon: Users,
+      href: "/parties",
+      iconCls: "bg-blue-50 text-blue-600",
+      hoverBorder: "hover:border-blue-300",
+    },
+    {
+      label: "Rental Agreement",
+      sub: "Draft & share",
+      icon: FileCheck,
+      href: "/invoices/new?type=RENTAL_AGREEMENT&transaction=RENT",
+      iconCls: "bg-violet-50 text-violet-600",
+      hoverBorder: "hover:border-violet-300",
+    },
+    {
+      label: "Record Rent",
+      sub: "Issue rent receipt",
+      icon: IndianRupee,
+      href: "/invoices/new?type=RENT_RECEIPT&transaction=RENT",
+      iconCls: "bg-emerald-50 text-emerald-600",
+      hoverBorder: "hover:border-emerald-300",
+    },
+    {
+      label: "Record Sale",
+      sub: "Tax invoice & GST",
+      icon: Landmark,
+      href: "/invoices/new?type=TAX_INVOICE&transaction=SELL",
+      iconCls: "bg-indigo-50 text-indigo-600",
+      hoverBorder: "hover:border-indigo-300",
+    },
+    {
+      label: "Record Expense",
+      sub: "Maintenance & ops",
+      icon: CreditCard,
+      href: "/expenses",
+      iconCls: "bg-amber-50 text-amber-600",
+      hoverBorder: "hover:border-amber-300",
+    },
+    {
+      label: "Create Quotation",
+      sub: "Price proposal",
+      icon: FileText,
+      href: "/invoices/new?type=QUOTATION",
+      iconCls: "bg-rose-50 text-rose-600",
+      hoverBorder: "hover:border-rose-300",
+    },
+  ];
+
+  const invoiceTotal = 12 + 28 + 43 + 9;
+  const invoiceStats = [
+    { label: "Draft", count: 12, color: "bg-slate-400", text: "text-slate-700" },
+    { label: "Sent", count: 28, color: "bg-blue-500", text: "text-blue-700" },
+    { label: "Paid", count: 43, color: "bg-emerald-500", text: "text-emerald-700" },
+    { label: "Overdue", count: 9, color: "bg-rose-500", text: "text-rose-700" },
+  ];
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-      {/* ═══════ Welcome Banner ═══════ */}
-      <div
-        style={{
-          position: "relative",
-          overflow: "hidden",
-          borderRadius: 16,
-          background: "linear-gradient(135deg, #6730e3 0%, #2563eb 100%)",
-          padding: "28px 30px",
-          color: "#fff",
-        }}
-      >
-        <div
-          style={{
-            position: "absolute",
-            right: -60,
-            top: -60,
-            width: 200,
-            height: 200,
-            borderRadius: "50%",
-            background: "rgba(255,255,255,0.08)",
-          }}
-        />
-        <div
-          style={{
-            position: "absolute",
-            right: 60,
-            bottom: -40,
-            width: 120,
-            height: 120,
-            borderRadius: "50%",
-            background: "rgba(255,255,255,0.05)",
-          }}
-        />
-        <div style={{ position: "relative", zIndex: 1 }}>
-          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
-            <div>
-              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
-                <span
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 4,
-                    padding: "3px 10px",
-                    borderRadius: 20,
-                    fontSize: 10,
-                    fontWeight: 700,
-                    background: "rgba(255,255,255,0.15)",
-                    textTransform: "uppercase",
-                    letterSpacing: "0.05em",
-                  }}
-                >
-                  <Sparkles className="w-3 h-3" /> GST Ready
-                </span>
-                <span style={{ fontSize: 12, opacity: 0.7 }}>Business Profile</span>
-              </div>
-              <h1
-                className="text-xl sm:text-2xl"
-                style={{
-                  fontFamily: "var(--font-montserrat), Montserrat, sans-serif",
-                  fontWeight: 800,
-                  margin: 0,
-                  letterSpacing: "-0.3px",
-                }}
-              >
-                Business & Accounting Overview
-              </h1>
-              <p style={{ fontSize: 13, opacity: 0.75, marginTop: 4, maxWidth: 500 }}>
-                Track live GST sales, party ledgers, inventory valuations, and expenses in one dashboard.
-              </p>
-            </div>
+    <div className="space-y-6">
+      {/* ═══════ Premium Executive Hero Banner + Action Buttons ═══════ */}
+      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0f1117] via-[#171b2d] to-[#1e1b4b] p-6 sm:p-8 text-white shadow-xl shadow-slate-900/10 border border-white/10">
+        <div className="pointer-events-none absolute -top-24 -right-24 w-80 h-80 rounded-full bg-indigo-500/25 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-28 left-1/3 w-72 h-72 rounded-full bg-violet-500/20 blur-3xl" />
 
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, width: '100%' }} className="sm:w-auto">
-              <Link
-                href="/invoices/new"
-                className="flex-1 sm:flex-none justify-center"
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 6,
-                  padding: "10px 18px",
-                  borderRadius: 10,
-                  fontSize: 12,
-                  fontWeight: 700,
-                  fontFamily: "var(--font-montserrat), sans-serif",
-                  background: "#fff",
-                  color: "#6730e3",
-                  textDecoration: "none",
-                  boxShadow: "0 4px 14px rgba(0,0,0,0.1)",
-                  transition: "all 0.2s",
-                }}
-              >
-                <Plus className="w-4 h-4" /> Create Invoice
-              </Link>
-              <Link
-                href="/parties"
-                className="flex-1 sm:flex-none justify-center"
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 6,
-                  padding: "10px 18px",
-                  borderRadius: 10,
-                  fontSize: 12,
-                  fontWeight: 700,
-                  fontFamily: "var(--font-montserrat), sans-serif",
-                  background: "rgba(255,255,255,0.15)",
-                  color: "#fff",
-                  textDecoration: "none",
-                  border: "1px solid rgba(255,255,255,0.25)",
-                  transition: "all 0.2s",
-                }}
-              >
-                <Users className="w-4 h-4" /> Ledger
-              </Link>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* ═══════ KPI Cards Grid ═══════ */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <KpiCard
-          label="Total GST Sales"
-          value={`₹${stats.totalSales.toLocaleString("en-IN")}`}
-          icon={<Receipt className="w-[18px] h-[18px]" />}
-          iconBg="#f3f0ff"
-          iconColor="#6730e3"
-          borderHover="#6730e3"
-          sub={
-            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 4, fontSize: 11, color: "#999", marginTop: 4 }}>
-              <span style={{ color: "#2e7d32", fontWeight: 600, display: "flex", alignItems: "center" }}>
-                <ArrowUpRight className="w-3 h-3" style={{ marginRight: 2 }} /> ₹{stats.paidSales.toLocaleString("en-IN")} Paid
+        <div className="relative z-10 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-6">
+          <div className="max-w-2xl">
+            <div className="flex flex-wrap items-center gap-2 mb-3">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[10px] font-bold uppercase tracking-wider text-indigo-200 backdrop-blur-sm">
+                <Building2 className="w-3 h-3 text-cyan-300" /> Real Estate Profile
               </span>
-              <span className="hidden sm:inline">•</span>
-              <span style={{ color: "#ed6c02" }}>₹{stats.pendingSales.toLocaleString("en-IN")} Pending</span>
-            </div>
-          }
-        />
-
-        <KpiCard
-          label="You Will Get (Udhaar)"
-          value={`₹${stats.receivableBalance.toLocaleString("en-IN")}`}
-          icon={<ArrowDownLeft className="w-[18px] h-[18px]" />}
-          iconBg="#e8f5e9"
-          iconColor="#2e7d32"
-          borderHover="#2e7d32"
-          labelColor="#2e7d32"
-          valueColor="#2e7d32"
-          sub={<span style={{ fontSize: 11, color: "#66bb6a" }}>Total credit pending from customers</span>}
-        />
-
-        <KpiCard
-          label="You Will Give"
-          value={`₹${stats.payableBalance.toLocaleString("en-IN")}`}
-          icon={<ArrowUpRight className="w-[18px] h-[18px]" />}
-          iconBg="#fce4ec"
-          iconColor="#c62828"
-          borderHover="#c62828"
-          labelColor="#c62828"
-          valueColor="#c62828"
-          sub={<span style={{ fontSize: 11, color: "#ef9a9a" }}>Total payables due to suppliers</span>}
-        />
-
-        <KpiCard
-          label="Stock Valuation"
-          value={`₹${stats.inventoryValue.toLocaleString("en-IN")}`}
-          icon={<Package className="w-[18px] h-[18px]" />}
-          iconBg="#fff3e0"
-          iconColor="#e65100"
-          borderHover="#e65100"
-          sub={
-            stats.lowStockCount > 0 ? (
-              <span
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 4,
-                  fontSize: 11,
-                  fontWeight: 600,
-                  color: "#e65100",
-                  background: "#fff3e0",
-                  padding: "2px 8px",
-                  borderRadius: 6,
-                  border: "1px solid #ffe0b2",
-                }}
-              >
-                <AlertTriangle className="w-3 h-3" /> {stats.lowStockCount} items low on stock
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-400/15 border border-emerald-400/25 text-[10px] font-bold text-emerald-300">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                {rentCollectedPct}% Rent Collected
               </span>
-            ) : (
-              <span style={{ fontSize: 11, color: "#66bb6a" }}>All items sufficiently stocked</span>
-            )
-          }
-        />
-      </div>
-
-      {/* ═══════ Main Content Grid ═══════ */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 20 }} className="lg:!grid-cols-[2fr_1fr]">
-        <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-          <DashCard
-            title="Recent GST Invoices"
-            titleIcon={<Receipt className="w-4 h-4" style={{ color: "#6730e3" }} />}
-            subtitle="Latest sales billing records"
-            actionHref="/invoices"
-            actionLabel="View All"
-          >
-            {stats.recentInvoices.length === 0 ? (
-              <div style={{ textAlign: "center", padding: "40px 0", border: "1px dashed #e8ecf1", borderRadius: 12 }}>
-                <Receipt className="w-8 h-8" style={{ color: "#ddd", margin: "0 auto 8px" }} />
-                <p style={{ fontSize: 13, color: "#999" }}>No invoices created yet.</p>
-                <Link href="/invoices/new" style={{ fontSize: 13, fontWeight: 700, color: "#6730e3", textDecoration: "none" }}>
-                  + Create your first invoice
-                </Link>
-              </div>
-            ) : (
-              <div className="overflow-x-auto w-full no-scrollbar pb-2">
-                <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left", minWidth: "500px" }}>
-                  <thead>
-                    <tr style={{ fontSize: 11, fontWeight: 600, color: "#999", textTransform: "uppercase", letterSpacing: "0.05em", borderBottom: "1px solid #f0f0f0" }}>
-                      <th className="whitespace-nowrap" style={{ padding: "10px 8px" }}>Invoice No</th>
-                      <th className="whitespace-nowrap" style={{ padding: "10px 8px" }}>Party Name</th>
-                      <th className="whitespace-nowrap" style={{ padding: "10px 8px" }}>Amount</th>
-                      <th className="whitespace-nowrap" style={{ padding: "10px 8px" }}>Status</th>
-                      <th className="whitespace-nowrap" style={{ padding: "10px 8px", textAlign: "right" }}>Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {stats.recentInvoices.map((inv: any) => (
-                      <tr key={inv.id} style={{ borderBottom: "1px solid #f8f8f8", fontSize: 13, transition: "background 0.15s" }}>
-                        <td className="whitespace-nowrap" style={{ padding: "12px 8px", fontFamily: "monospace", fontWeight: 600, color: "#6730e3" }}>
-                          {inv.invoiceNo}
-                        </td>
-                        <td className="whitespace-nowrap" style={{ padding: "12px 8px", fontWeight: 600, color: "#333" }}>
-                          {inv.client?.name || "Client"}
-                        </td>
-                        <td className="whitespace-nowrap" style={{ padding: "12px 8px", fontWeight: 700, color: "#1f2029" }}>
-                          ₹{inv.totalAmount.toLocaleString("en-IN")}
-                        </td>
-                        <td className="whitespace-nowrap" style={{ padding: "12px 8px" }}>
-                          <StatusBadge status={inv.status} />
-                        </td>
-                        <td className="whitespace-nowrap" style={{ padding: "12px 8px", textAlign: "right" }}>
-                          <Link
-                            href={`/invoices/${inv.id}`}
-                            style={{ fontSize: 12, fontWeight: 700, color: "#6730e3", textDecoration: "none" }}
-                          >
-                            View →
-                          </Link>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </DashCard>
-
-          <div
-            style={{
-              background: "#fff",
-              borderRadius: 14,
-              padding: "20px 24px",
-              boxShadow: "0 2px 12px rgba(0,0,0,0.04)",
-              border: "1px solid #e8ecf1",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-              <div
-                style={{
-                  width: 42,
-                  height: 42,
-                  borderRadius: 12,
-                  background: "#f3e5f5",
-                  color: "#7b1fa2",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Wallet className="w-5 h-5" />
-              </div>
-              <div>
-                <span style={{ fontSize: 11, fontWeight: 600, color: "#999", textTransform: "uppercase" }}>Recorded Expenses</span>
-                <div style={{ fontSize: 20, fontWeight: 800, color: "#1f2029", fontFamily: "var(--font-montserrat)" }}>
-                  ₹{stats.totalExpenses.toLocaleString("en-IN")}
-                </div>
-              </div>
             </div>
-            <Link
-              href="/expenses"
-              style={{
-                padding: "8px 16px",
-                borderRadius: 10,
-                fontSize: 12,
-                fontWeight: 700,
-                fontFamily: "var(--font-montserrat), sans-serif",
-                background: "#f8f9fa",
-                color: "#333",
-                textDecoration: "none",
-                border: "1px solid #e8ecf1",
-                transition: "all 0.2s",
-              }}
+            <h1
+              className="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight"
+              style={{ fontFamily: "var(--font-montserrat), Montserrat, sans-serif" }}
             >
-              Manage Expenses
+              Real Estate Command Dashboard
+            </h1>
+            <p className="mt-2 text-sm text-slate-300/90 leading-relaxed max-w-xl">
+              Manage properties, leads, rent collections, GST invoices, and broker commissions from one unified workspace.
+            </p>
+          </div>
+
+          {/* Primary Buttons Section */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              href="/invoices/new?clear=true"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white text-slate-900 hover:bg-slate-100 text-xs sm:text-sm font-bold shadow-lg shadow-black/20 transition-all active:scale-[0.98]"
+              style={{ fontFamily: "var(--font-montserrat), sans-serif" }}
+            >
+              <Plus className="w-4 h-4 text-[#6730e3]" /> New Invoice
+            </Link>
+            <Link
+              href="/properties/new"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#6730e3] to-[#2563eb] hover:opacity-95 text-white text-xs sm:text-sm font-bold shadow-lg shadow-indigo-500/30 transition-all active:scale-[0.98]"
+              style={{ fontFamily: "var(--font-montserrat), sans-serif" }}
+            >
+              <Building2 className="w-4 h-4" /> Add Property
+            </Link>
+            <Link
+              href="/parties"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs sm:text-sm font-semibold backdrop-blur-sm transition-all active:scale-[0.98]"
+            >
+              <Users className="w-4 h-4" /> Leads
+            </Link>
+            <Link
+              href="/reports"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/15 border border-white/15 text-slate-200 hover:text-white text-xs sm:text-sm font-semibold backdrop-blur-sm transition-all active:scale-[0.98]"
+            >
+              <BarChart3 className="w-4 h-4" /> Reports
             </Link>
           </div>
         </div>
+      </section>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-          <DashCard
-            title="Pending Udhaar (CRM)"
-            titleIcon={<Users className="w-4 h-4" style={{ color: "#2e7d32" }} />}
-            actionHref="/parties"
-            actionLabel="Passbook"
-            actionColor="#2e7d32"
-          >
-            {stats.topParties.length === 0 ? (
-              <p style={{ fontSize: 13, color: "#999", textAlign: "center", padding: "24px 0" }}>No pending customer debts.</p>
-            ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                {stats.topParties.map((party: any) => {
-                  const isPayable = party.balanceStatus === "payable";
-                  return (
-                  <div
-                    key={party.id}
-                    style={{
-                      padding: "12px 14px",
-                      borderRadius: 12,
-                      background: isPayable ? "#fff5f5" : "#f9faf9",
-                      border: isPayable ? "1px solid #ffebee" : "1px solid #e8f5e9",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                    }}
-                  >
-                    <div>
-                      <div style={{ fontSize: 13, fontWeight: 700, color: "#333" }}>{party.name}</div>
-                      <div style={{ fontSize: 11, fontWeight: 600, color: isPayable ? "#d32f2f" : "#2e7d32", marginTop: 2 }}>
-                        {isPayable ? "You Give:" : "You Get:"} ₹{party.calculatedBalance.toLocaleString("en-IN")}
-                      </div>
-                    </div>
-                    {party.phone && (
-                      <a
-                        href={`https://wa.me/${party.phone.replace(/[^0-9]/g, "")}?text=${encodeURIComponent(
-                          isPayable 
-                            ? `Hello ${party.name}, we owe you a refund of ₹${party.calculatedBalance.toLocaleString("en-IN")}. We will process this shortly.`
-                            : `Hello ${party.name}, your total outstanding balance at Apex Digital Solutions is ₹${party.calculatedBalance.toLocaleString("en-IN")}. Kindly settle your dues. Thank you!`
-                        )}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: 4,
-                          padding: "6px 10px",
-                          borderRadius: 8,
-                          fontSize: 10,
-                          fontWeight: 700,
-                          background: "#e8f5e9",
-                          color: "#2e7d32",
-                          border: "1px solid #c8e6c9",
-                          textDecoration: "none",
-                          transition: "all 0.2s",
-                        }}
-                      >
-                        <Send className="w-3 h-3" /> WhatsApp
-                      </a>
-                    )}
-                  </div>
-                  );
-                })}
+      {/* ═══════ KPI Cards Grid (6 Cards) ═══════ */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <KpiCard
+          label="Total Properties"
+          value={stats.totalProperties.toString()}
+          icon={<Building2 className="w-5 h-5" />}
+          iconBg="#f1f5f9"
+          iconColor="#334155"
+          borderHover="#475569"
+          href="/properties"
+          sub={
+            <>
+              <span className="text-xs font-medium text-slate-500">Active portfolio listings</span>
+              <span className="text-xs font-bold text-slate-700 inline-flex items-center gap-0.5">
+                View <ArrowUpRight className="w-3.5 h-3.5" />
+              </span>
+            </>
+          }
+        />
+        <KpiCard
+          label="Properties Rented"
+          value={stats.propertiesRented.toString()}
+          icon={<Key className="w-5 h-5" />}
+          iconBg="#e0f2fe"
+          iconColor="#0284c7"
+          borderHover="#0284c7"
+          href="/properties"
+          sub={
+            <>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 text-[11px] font-bold">
+                <TrendingUp className="w-3 h-3" /> 25% occupancy
+              </span>
+              <span className="text-xs font-semibold text-sky-600">Active leases</span>
+            </>
+          }
+        />
+        <KpiCard
+          label="Properties Sold"
+          value={stats.propertiesSold.toString()}
+          icon={<Tag className="w-5 h-5" />}
+          iconBg="#dcfce7"
+          iconColor="#16a34a"
+          borderHover="#16a34a"
+          href="/transactions"
+          sub={
+            <>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold">
+                <CheckCircle2 className="w-3 h-3" /> Closed deals
+              </span>
+              <span className="text-xs font-semibold text-emerald-600">This FY</span>
+            </>
+          }
+        />
+        <KpiCard
+          label="Sales Value"
+          value={`₹${stats.salesValue.toLocaleString("en-IN")}`}
+          icon={<IndianRupee className="w-5 h-5" />}
+          iconBg="#f3e8ff"
+          iconColor="#7e22ce"
+          borderHover="#9333ea"
+          href="/transactions"
+          sub={
+            <>
+              <span className="text-xs font-medium text-slate-500">Gross transaction volume</span>
+              <span className="text-xs font-bold text-purple-700">₹2.45 Cr</span>
+            </>
+          }
+        />
+        <KpiCard
+          label="Expected Rent"
+          value={`₹${stats.monthlyRentExpected.toLocaleString("en-IN")}`}
+          icon={<Home className="w-5 h-5" />}
+          iconBg="#eef2ff"
+          iconColor="#4f46e5"
+          borderHover="#4f46e5"
+          href="/invoices"
+          sub={
+            <div className="w-full space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] font-semibold">
+                <span className="text-emerald-600">
+                  Received ₹{stats.rentReceived.toLocaleString("en-IN")}
+                </span>
+                <span className="text-indigo-600">{rentCollectedPct}%</span>
               </div>
-            )}
-          </DashCard>
+              <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-emerald-500"
+                  style={{ width: `${rentCollectedPct}%` }}
+                />
+              </div>
+            </div>
+          }
+        />
+        <KpiCard
+          label="Commission Earned"
+          value={`₹${stats.commissionEarned.toLocaleString("en-IN")}`}
+          icon={<Briefcase className="w-5 h-5" />}
+          iconBg="#fff7ed"
+          iconColor="#ea580c"
+          borderHover="#ea580c"
+          href="/commissions"
+          sub={
+            <>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-orange-50 text-orange-700 text-[11px] font-bold">
+                <Clock className="w-3 h-3" /> Pending: ₹{stats.commissionPending.toLocaleString("en-IN")}
+              </span>
+              <span className="text-xs font-bold text-orange-600 inline-flex items-center gap-0.5">
+                Track <ArrowUpRight className="w-3.5 h-3.5" />
+              </span>
+            </>
+          }
+        />
+      </section>
 
-          <DashCard
-            title="Stock Alerts"
-            titleIcon={<AlertTriangle className="w-4 h-4" style={{ color: "#e65100" }} />}
-            actionHref="/inventory"
-            actionLabel="Inventory"
-            actionColor="#e65100"
+      {/* ═══════ Quick Action Buttons Deck ═══════ */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+            Quick Actions
+          </h2>
+          <Link
+            href="/invoices/new?clear=true"
+            className="text-xs font-bold text-[#6730e3] hover:underline inline-flex items-center gap-1"
           >
-            {stats.lowStockItems.length === 0 ? (
-              <p style={{ fontSize: 13, color: "#999", textAlign: "center", padding: "24px 0" }}>All items in stock.</p>
-            ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                {stats.lowStockItems.map((item: any) => (
-                  <div
-                    key={item.id}
-                    style={{
-                      padding: "12px 14px",
-                      borderRadius: 12,
-                      background: "#fff8f0",
-                      border: "1px solid #ffe0b2",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                    }}
-                  >
-                    <div>
-                      <div style={{ fontSize: 13, fontWeight: 700, color: "#333" }}>{item.name}</div>
-                      <div style={{ fontSize: 10, color: "#e65100", marginTop: 2 }}>
-                        Threshold: {item.lowStockThreshold} {item.unit}
-                      </div>
-                    </div>
-                    <span
-                      style={{
-                        padding: "4px 10px",
-                        borderRadius: 8,
-                        fontSize: 12,
-                        fontWeight: 800,
-                        background: "#fff3e0",
-                        color: "#e65100",
-                        border: "1px solid #ffe0b2",
-                      }}
-                    >
-                      {item.stockQty} {item.unit}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </DashCard>
+            All document types <ArrowRight className="w-3 h-3" />
+          </Link>
         </div>
-      </div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          {quickActions.map((action, i) => {
+            const Icon = action.icon;
+            return (
+              <Link
+                href={action.href}
+                key={i}
+                className={`group flex flex-col gap-2.5 p-3.5 bg-white border border-slate-200/80 rounded-2xl shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all ${action.hoverBorder}`}
+              >
+                <div className="flex items-center justify-between">
+                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${action.iconCls} group-hover:scale-105 transition-transform`}>
+                    <Icon className="w-4 h-4" />
+                  </div>
+                  <ArrowUpRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-slate-600 transition-colors" />
+                </div>
+                <div>
+                  <div className="text-xs font-bold text-slate-900 leading-tight">{action.label}</div>
+                  <div className="text-[11px] text-slate-400 mt-0.5 truncate">{action.sub}</div>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* ═══════ Analytics & Operations Grid ═══════ */}
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        {/* Rent Collection Overview */}
+        <DashCard
+          title="Rent Collection Overview"
+          subtitle="Monthly rent tracking & tenant reminders"
+          titleIcon={<Home className="w-4 h-4 text-indigo-600" />}
+          rightSlot={
+            <div className="inline-flex p-0.5 rounded-xl bg-slate-100 border border-slate-200/70">
+              {(["all", "due", "overdue", "paid"] as const).map((tab) => (
+                <button
+                  key={tab}
+                  onClick={() => setRentTab(tab)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold capitalize transition-all cursor-pointer ${
+                    rentTab === tab
+                      ? "bg-white text-slate-900 shadow-xs"
+                      : "text-slate-500 hover:text-slate-800"
+                  }`}
+                >
+                  {tab}
+                </button>
+              ))}
+            </div>
+          }
+        >
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-5">
+            <div className="bg-slate-50 border border-slate-200/70 p-3 rounded-xl">
+              <div className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Expected</div>
+              <div className="text-base font-extrabold text-slate-900 mt-1 tabular-nums">₹4,25,000</div>
+            </div>
+            <div className="bg-emerald-50 border border-emerald-200/70 p-3 rounded-xl">
+              <div className="text-[10px] text-emerald-700 font-bold uppercase tracking-wider">Received</div>
+              <div className="text-base font-extrabold text-emerald-700 mt-1 tabular-nums">₹3,70,000</div>
+            </div>
+            <div className="bg-amber-50 border border-amber-200/70 p-3 rounded-xl">
+              <div className="text-[10px] text-amber-700 font-bold uppercase tracking-wider">Pending</div>
+              <div className="text-base font-extrabold text-amber-700 mt-1 tabular-nums">₹55,000</div>
+            </div>
+            <div className="bg-rose-50 border border-rose-200/70 p-3 rounded-xl">
+              <div className="text-[10px] text-rose-700 font-bold uppercase tracking-wider">Overdue</div>
+              <div className="text-base font-extrabold text-rose-700 mt-1 tabular-nums">₹25,000</div>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto no-scrollbar">
+            <table className="w-full text-left border-collapse min-w-[400px]">
+              <thead>
+                <tr className="text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100">
+                  <th className="py-2.5 px-2">Tenant</th>
+                  <th className="py-2.5 px-2">Property</th>
+                  <th className="py-2.5 px-2">Due</th>
+                  <th className="py-2.5 px-2">Amount</th>
+                  <th className="py-2.5 px-2">Status</th>
+                  <th className="py-2.5 px-2 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-50 text-xs">
+                {visibleRentRows.map((t, i) => (
+                  <tr key={i} className="hover:bg-slate-50/70 transition-colors">
+                    <td className="py-3 px-2 font-bold text-slate-800">{t.name}</td>
+                    <td className="py-3 px-2 text-slate-500">{t.prop}</td>
+                    <td className="py-3 px-2 text-slate-600">{t.date}</td>
+                    <td className="py-3 px-2 font-bold text-slate-900 tabular-nums">
+                      ₹{t.amt.toLocaleString("en-IN")}
+                    </td>
+                    <td className="py-3 px-2">
+                      <span
+                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                          t.status === "Paid"
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            : t.status === "Overdue"
+                            ? "bg-rose-50 text-rose-700 border-rose-200"
+                            : "bg-amber-50 text-amber-700 border-amber-200"
+                        }`}
+                      >
+                        {t.status}
+                      </span>
+                    </td>
+                    <td className="py-3 px-2 text-right">
+                      {t.status === "Paid" ? (
+                        <Link
+                          href="/invoices"
+                          className="text-[11px] font-semibold text-slate-500 hover:text-indigo-600"
+                        >
+                          Receipt
+                        </Link>
+                      ) : (
+                        <button
+                          onClick={() => handleRemind(t.name)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/70 text-[11px] font-bold transition-colors cursor-pointer"
+                        >
+                          <Send className="w-3 h-3" />
+                          {remindedName === t.name ? "Sent!" : "Remind"}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+                {visibleRentRows.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="py-8 text-center text-xs text-slate-400">
+                      No rent records in this status.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </DashCard>
+
+        {/* Invoice & Payment Summary */}
+        <DashCard
+          title="Invoice & Payment Summary"
+          subtitle="Billing velocity and outstanding balance"
+          titleIcon={<Receipt className="w-4 h-4 text-slate-700" />}
+          actionHref="/invoices"
+          actionLabel="View Invoices"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            <div className="space-y-3">
+              {invoiceStats.map((s) => {
+                const pct = Math.round((s.count / invoiceTotal) * 100);
+                return (
+                  <div key={s.label} className="space-y-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-slate-600">{s.label}</span>
+                      <span className={`font-bold tabular-nums ${s.text}`}>
+                        {s.count} <span className="text-slate-400 font-medium">({pct}%)</span>
+                      </span>
+                    </div>
+                    <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+                      <div className={`h-full rounded-full ${s.color}`} style={{ width: `${pct}%` }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="space-y-2.5 sm:border-l sm:border-slate-100 sm:pl-5">
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  Total Invoice Amt
+                </div>
+                <div className="text-lg font-extrabold text-slate-900 mt-0.5 tabular-nums">₹12.5 L</div>
+              </div>
+              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200/70">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+                  Received
+                </div>
+                <div className="text-lg font-extrabold text-emerald-700 mt-0.5 tabular-nums">₹9.8 L</div>
+              </div>
+              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200/70">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-amber-700">
+                  Outstanding
+                </div>
+                <div className="text-lg font-extrabold text-amber-700 mt-0.5 tabular-nums">₹2.7 L</div>
+              </div>
+            </div>
+          </div>
+        </DashCard>
+
+        {/* Lead Pipeline */}
+        <DashCard
+          title="Lead Pipeline"
+          subtitle="Conversion stages across active buyers & tenants"
+          titleIcon={<Users className="w-4 h-4 text-blue-600" />}
+          actionHref="/parties"
+          actionLabel="Manage Leads"
+        >
+          <div className="grid grid-cols-5 gap-2 text-center py-2">
+            {[
+              { label: "New", count: 35, bar: "bg-blue-500", text: "text-blue-600", bg: "bg-blue-50 border-blue-100" },
+              { label: "Contacted", count: 27, bar: "bg-violet-500", text: "text-violet-600", bg: "bg-violet-50 border-violet-100" },
+              { label: "Visit", count: 14, bar: "bg-amber-500", text: "text-amber-600", bg: "bg-amber-50 border-amber-100" },
+              { label: "Negotiate", count: 8, bar: "bg-rose-500", text: "text-rose-600", bg: "bg-rose-50 border-rose-100" },
+              { label: "Booked", count: 4, bar: "bg-emerald-500", text: "text-emerald-600", bg: "bg-emerald-50 border-emerald-100" },
+            ].map((stage, i) => (
+              <div
+                key={i}
+                className={`relative rounded-xl p-3 border ${stage.bg} transition-transform hover:-translate-y-0.5`}
+              >
+                <div className={`text-xl sm:text-2xl font-extrabold tabular-nums ${stage.text}`}>
+                  {stage.count}
+                </div>
+                <div className="text-[10px] font-bold text-slate-600 mt-1 truncate">
+                  {stage.label}
+                </div>
+                <div className="mt-2 h-1 w-full rounded-full bg-white/80 overflow-hidden">
+                  <div
+                    className={`h-full rounded-full ${stage.bar}`}
+                    style={{ width: `${Math.max(15, Math.round((stage.count / 35) * 100))}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </DashCard>
+
+        {/* Property Transactions */}
+        <DashCard
+          title="Property Transactions"
+          subtitle="Live listing and deal statuses"
+          titleIcon={<Activity className="w-4 h-4 text-teal-600" />}
+          actionHref="/properties"
+          actionLabel="Browse All"
+        >
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            {[
+              { label: "For Sale", count: 24, dot: "bg-blue-500" },
+              { label: "Sold", count: 8, dot: "bg-emerald-500" },
+              { label: "For Rent", count: 17, dot: "bg-indigo-500" },
+              { label: "Rented", count: 6, dot: "bg-cyan-500" },
+              { label: "Negotiation", count: 5, dot: "bg-amber-500" },
+              { label: "Closed", count: 12, dot: "bg-slate-400" },
+            ].map((t, i) => (
+              <Link
+                href="/properties"
+                key={i}
+                className="bg-slate-50/80 hover:bg-white p-3.5 rounded-xl border border-slate-200/70 hover:border-indigo-200 hover:shadow-xs transition-all"
+              >
+                <div className="flex items-center justify-between">
+                  <span className={`w-2 h-2 rounded-full ${t.dot}`} />
+                  <ArrowUpRight className="w-3.5 h-3.5 text-slate-300" />
+                </div>
+                <div className="text-xl font-extrabold text-slate-900 mt-2 tabular-nums">
+                  {t.count}
+                </div>
+                <div className="text-xs font-semibold text-slate-500">{t.label}</div>
+              </Link>
+            ))}
+          </div>
+        </DashCard>
+
+        {/* Upcoming Activities */}
+        <DashCard
+          title="Upcoming & Important Activities"
+          subtitle="Click items to mark complete"
+          titleIcon={<Bell className="w-4 h-4 text-amber-500" />}
+        >
+          <div className="space-y-2.5">
+            {[
+              { text: "Rent due tomorrow for Flat B-201", type: "Rent", cls: "text-indigo-700 bg-indigo-50 border-indigo-200" },
+              { text: "Site visit with Mr. Sharma at 4 PM", type: "Visit", cls: "text-orange-700 bg-orange-50 border-orange-200" },
+              { text: "Agreement expiring for Shop 12", type: "Expiry", cls: "text-rose-700 bg-rose-50 border-rose-200" },
+              { text: "Follow-up with buyer (Prop-1024)", type: "Call", cls: "text-emerald-700 bg-emerald-50 border-emerald-200" },
+            ].map((act, i) => {
+              const done = completedActs.includes(i);
+              return (
+                <button
+                  key={i}
+                  onClick={() => toggleActivity(i)}
+                  className={`w-full text-left flex items-center gap-3 px-3.5 py-3 rounded-xl border transition-all cursor-pointer ${
+                    done
+                      ? "bg-emerald-50/40 border-emerald-200/70 opacity-70"
+                      : "bg-slate-50/70 hover:bg-white border-slate-200/70 hover:border-indigo-200"
+                  }`}
+                >
+                  <span
+                    className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 border transition-colors ${
+                      done
+                        ? "bg-emerald-500 border-emerald-500 text-white"
+                        : "bg-white border-slate-300"
+                    }`}
+                  >
+                    {done && <CheckCircle2 className="w-3.5 h-3.5" />}
+                  </span>
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${act.cls}`}>
+                    {act.type}
+                  </span>
+                  <span
+                    className={`text-xs font-semibold flex-1 ${
+                      done ? "line-through text-slate-400" : "text-slate-700"
+                    }`}
+                  >
+                    {act.text}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </DashCard>
+
+        {/* Documents Requiring Attention */}
+        <DashCard
+          title="Documents Requiring Attention"
+          subtitle="Pending KYC, NOC & renewals"
+          titleIcon={<FileText className="w-4 h-4 text-pink-600" />}
+          actionHref="/invoices"
+          actionLabel="Open Docs"
+          actionColor="#db2777"
+        >
+          <div className="space-y-2.5">
+            {[
+              { doc: "KYC Pending", property: "Flat A-302", party: "Rahul (Tenant)", status: "Required", badgeCls: "text-amber-700 border-amber-200 bg-amber-50 hover:bg-amber-100" },
+              { doc: "NOC Missing", property: "Prop-1024", party: "Owner: XYZ", status: "Urgent", badgeCls: "text-rose-700 border-rose-200 bg-rose-50 hover:bg-rose-100" },
+              { doc: "Agreement Renewal", property: "Shop 12", party: "Amit (Tenant)", status: "Next Week", badgeCls: "text-indigo-700 border-indigo-200 bg-indigo-50 hover:bg-indigo-100" },
+            ].map((doc, i) => (
+              <div
+                key={i}
+                className="flex flex-wrap justify-between items-center gap-3 p-3.5 rounded-xl bg-gradient-to-r from-pink-50/60 to-rose-50/30 border border-pink-200/70"
+              >
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-slate-900">{doc.doc}</div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">
+                    {doc.property} · {doc.party}
+                  </div>
+                </div>
+                <Link
+                  href="/parties"
+                  className={`inline-flex items-center gap-1 text-[11px] font-bold border px-3 py-1.5 rounded-lg transition-colors ${doc.badgeCls}`}
+                >
+                  {doc.status} <ArrowUpRight className="w-3 h-3" />
+                </Link>
+              </div>
+            ))}
+          </div>
+        </DashCard>
+      </section>
     </div>
   );
 }

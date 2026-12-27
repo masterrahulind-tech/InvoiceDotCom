@@ -25,6 +25,22 @@ export default function ProfileSettingsPage() {
   const [gstin, setGstin] = useState("");
   const [pan, setPan] = useState("");
   const [upiId, setUpiId] = useState("");
+  const [logoUrl, setLogoUrl] = useState("");
+
+  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (file.size > 1024 * 1024) {
+        setError("Logo must be less than 1MB");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setLogoUrl(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
 
   // Check for existing profile
   useEffect(() => {
@@ -41,6 +57,7 @@ export default function ProfileSettingsPage() {
           setCurrency(profile.currency || "INR");
           setGstin(profile.gstin || "");
           setPan(profile.pan || "");
+          setLogoUrl(profile.logoUrl || "");
           if (profile.paymentMethods?.length > 0) {
             const pm = profile.paymentMethods.find((p: { isDefault: boolean }) => p.isDefault) || profile.paymentMethods[0];
             setUpiId(pm.value);
@@ -74,6 +91,7 @@ export default function ProfileSettingsPage() {
             currency,
             gstin: gstin || null,
             pan: pan || null,
+            logoUrl: logoUrl || null,
           },
           paymentMethod: upiId
             ? { type: "upi", value: upiId, isDefault: true }
@@ -179,6 +197,31 @@ export default function ProfileSettingsPage() {
                 <option value="individual">Individual (Freelancer, Vendor)</option>
                 <option value="registered">Registered Business (LLP, Pvt Ltd)</option>
               </select>
+            </div>
+          </div>
+        </div>
+
+        {/* Section 1.5: Branding */}
+        <div>
+          <h2 className="text-lg font-semibold border-b pb-2 mb-4" style={{ color: '#1f2029' }}>Business Branding</h2>
+          <div className="flex items-center gap-6">
+            <div className="w-24 h-24 rounded-xl border border-gray-200 bg-gray-50 flex items-center justify-center overflow-hidden flex-shrink-0">
+              {logoUrl ? (
+                <img src={logoUrl} alt="Business Logo" className="w-full h-full object-contain" />
+              ) : (
+                <span className="text-xs text-gray-400">No Logo</span>
+              )}
+            </div>
+            <div>
+              <label className="mb-2 block text-sm font-medium text-gray-700">Upload Business Logo (PNG/JPG)</label>
+              <input
+                type="file"
+                accept="image/png, image/jpeg"
+                onChange={handleLogoUpload}
+                disabled={isLocked}
+                className="text-sm file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20 cursor-pointer"
+              />
+              <p className="mt-1.5 text-xs text-gray-500">Maximum file size: 1MB. Recommended ratio 1:1.</p>
             </div>
           </div>
         </div>

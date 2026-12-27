@@ -1,17 +1,30 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { 
-  Wallet, 
-  Plus, 
-  Receipt, 
+import {
+  Wallet,
+  Plus,
+  Receipt,
   X,
-  Percent
+  Percent,
+  CheckCircle2,
+  Download,
 } from "lucide-react";
 
+interface ExpenseRow {
+  id: string;
+  date: string;
+  category: string;
+  vendorName?: string | null;
+  gstin?: string | null;
+  paymentMode: string;
+  taxAmount: number;
+  amount: number;
+}
+
 export function ExpensesView() {
-  const [expenses, setExpenses] = useState<any[]>([]);
-  const [summary, setSummary] = useState<any>({
+  const [expenses, setExpenses] = useState<ExpenseRow[]>([]);
+  const [summary, setSummary] = useState({
     totalExpensesCount: 0,
     totalExpense: 0,
     totalInputGst: 0,
@@ -35,7 +48,9 @@ export function ExpensesView() {
       const res = await fetch("/api/expenses");
       const data = await res.json();
       setExpenses(data.expenses || []);
-      setSummary(data.summary || {});
+      setSummary(
+        data.summary || { totalExpensesCount: 0, totalExpense: 0, totalInputGst: 0 }
+      );
     } catch (e) {
       console.error(e);
     } finally {
@@ -44,7 +59,26 @@ export function ExpensesView() {
   };
 
   useEffect(() => {
-    loadExpenses();
+    let active = true;
+    async function init() {
+      try {
+        const res = await fetch("/api/expenses");
+        const data = await res.json();
+        if (!active) return;
+        setExpenses(data.expenses || []);
+        setSummary(
+          data.summary || { totalExpensesCount: 0, totalExpense: 0, totalInputGst: 0 }
+        );
+      } catch (e) {
+        console.error(e);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    init();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleCreateExpense = async (e: React.FormEvent) => {
@@ -73,105 +107,169 @@ export function ExpensesView() {
     }
   };
 
+  const exportCsv = () => {
+    const csv = [
+      ["Date", "Category", "Vendor", "GSTIN", "Payment Mode", "Input GST (INR)", "Amount (INR)"],
+      ...expenses.map((exp) => [
+        new Date(exp.date).toLocaleDateString("en-IN"),
+        exp.category,
+        exp.vendorName || "General Vendor",
+        exp.gstin || "",
+        exp.paymentMode,
+        String(exp.taxAmount),
+        String(exp.amount),
+      ]),
+    ]
+      .map((r) => r.map((v) => `"${v.replace(/"/g, '""')}"`).join(","))
+      .join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "expenses-itc-export.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="space-y-6">
-      {/* Title & Actions */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-extrabold text-[#1f2029] tracking-tight flex items-center gap-2">
-            <Wallet className="w-6 h-6 text-purple-400" /> Business Expenses & Input GST (ITC)
-          </h1>
-          <p className="text-xs text-[#999] mt-1">
-            Record operational overheads, utility bills, rent, and claim Input Tax Credit on vendor invoices.
-          </p>
+      {/* Hero Banner */}
+      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0f1117] via-[#171b2d] to-[#1e1b4b] p-6 sm:p-7 text-white shadow-xl border border-white/10">
+        <div className="pointer-events-none absolute -top-20 -right-20 w-72 h-72 rounded-full bg-violet-500/25 blur-3xl" />
+        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[10px] font-bold uppercase tracking-wider text-violet-200 mb-2.5">
+              <Wallet className="w-3 h-3 text-violet-300" /> Expense &amp; ITC Tracking
+            </span>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+              Business Expenses &amp; Input GST
+            </h1>
+            <p className="text-sm text-slate-300/90 mt-1">
+              Log overheads, rent, utilities, and claim Input Tax Credit on vendor bills.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2.5">
+            <button
+              onClick={exportCsv}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs sm:text-sm font-semibold cursor-pointer"
+            >
+              <Download className="w-4 h-4" /> Export CSV
+            </button>
+            <button
+              onClick={() => setShowAddModal(true)}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white text-slate-900 hover:bg-slate-100 text-xs sm:text-sm font-bold shadow-lg transition-all active:scale-[0.98] cursor-pointer"
+            >
+              <Plus className="w-4 h-4 text-[#6730e3]" /> Record Expense
+            </button>
+          </div>
         </div>
-
-        <button
-          onClick={() => setShowAddModal(true)}
-          className="px-4 py-2.5 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-500 text-[#1f2029] shadow-lg shadow-purple-600/30 flex items-center gap-2 transition-all active:scale-95 self-start md:self-auto"
-        >
-          <Plus className="w-4 h-4" /> Record New Expense
-        </button>
-      </div>
+      </section>
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white border border-[#e8ecf1] p-5 rounded-2xl shadow-[0_2px_12px_rgba(0,0,0,0.04)]">
-          <span className="text-xs font-bold text-[#999] uppercase">Total Expenses</span>
-          <div className="text-3xl font-black text-[#1f2029] mt-2">
+        <div className="bg-white border border-slate-200/80 p-5 rounded-2xl shadow-sm">
+          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+            Total Expenses
+          </span>
+          <div className="text-3xl font-black text-slate-900 mt-2 tabular-nums">
             ₹{(summary.totalExpense || 0).toLocaleString("en-IN")}
           </div>
-          <p className="text-[11px] text-[#999] mt-1">{summary.totalExpensesCount || 0} expense vouchers logged</p>
+          <p className="text-xs text-slate-500 mt-1 font-medium">
+            {summary.totalExpensesCount || 0} voucher(s) recorded
+          </p>
         </div>
 
-        <div className="bg-white border border-purple-500/30 p-5 rounded-2xl shadow-[0_2px_12px_rgba(0,0,0,0.04)] bg-purple-500/5">
-          <span className="text-xs font-bold text-purple-400 uppercase flex items-center gap-1">
-            <Percent className="w-3.5 h-3.5" /> Total Input GST Credit (ITC)
+        <div className="bg-gradient-to-br from-violet-50 via-white to-white border border-violet-200/80 p-5 rounded-2xl shadow-sm">
+          <span className="text-[11px] font-bold text-violet-700 uppercase tracking-wider flex items-center gap-1">
+            <Percent className="w-3.5 h-3.5" /> Input GST Credit (ITC)
           </span>
-          <div className="text-3xl font-black text-purple-400 mt-2">
+          <div className="text-3xl font-black text-violet-700 mt-2 tabular-nums">
             ₹{(summary.totalInputGst || 0).toLocaleString("en-IN")}
           </div>
-          <p className="text-[11px] text-purple-300/80 mt-1">Eligible to offset against GSTR-3B liability</p>
+          <p className="text-xs text-violet-600/80 mt-1 font-medium">
+            Eligible to offset GSTR-3B liability
+          </p>
         </div>
 
-        <div className="bg-white border border-[#e8ecf1] p-5 rounded-2xl shadow-[0_2px_12px_rgba(0,0,0,0.04)]">
-          <span className="text-xs font-bold text-[#999] uppercase">Net Business Profit Margin</span>
-          <div className="text-3xl font-black text-emerald-400 mt-2">Active</div>
-          <p className="text-[11px] text-[#999] mt-1">Expenses synced with tax reports</p>
+        <div className="bg-gradient-to-br from-emerald-50 via-white to-white border border-emerald-200/80 p-5 rounded-2xl shadow-sm">
+          <span className="text-[11px] font-bold text-emerald-700 uppercase tracking-wider flex items-center gap-1">
+            <CheckCircle2 className="w-3.5 h-3.5" /> Sync Status
+          </span>
+          <div className="text-3xl font-black text-emerald-700 mt-2">Synced</div>
+          <p className="text-xs text-emerald-700/70 mt-1 font-medium">
+            Expenses synced with GST reports
+          </p>
         </div>
       </div>
 
       {/* Expenses Table */}
-      <div className="bg-white border border-[#e8ecf1] rounded-2xl overflow-hidden shadow-[0_2px_12px_rgba(0,0,0,0.04)]">
-        <div className="p-4 border-b border-[#e8ecf1] flex items-center justify-between">
-          <h2 className="text-sm font-bold text-[#1f2029] flex items-center gap-2">
-            <Receipt className="w-4 h-4 text-purple-400" /> Expense Vouchers List
+      <div className="bg-white border border-slate-200/80 rounded-2xl overflow-hidden shadow-sm">
+        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/60">
+          <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+            <Receipt className="w-4 h-4 text-[#6730e3]" /> Expense Vouchers List
           </h2>
+          <span className="text-xs font-semibold text-slate-500">{expenses.length} entries</span>
         </div>
 
         {loading ? (
-          <div className="p-12 text-center text-xs text-[#999]">Loading expenses...</div>
+          <div className="p-14 text-center text-sm text-slate-400">Loading expenses...</div>
         ) : expenses.length === 0 ? (
-          <div className="p-12 text-center text-[#999] text-xs">No business expenses recorded yet.</div>
+          <div className="p-14 text-center">
+            <Wallet className="w-10 h-10 text-slate-300 mx-auto mb-3" />
+            <p className="text-sm font-bold text-slate-800">No expenses recorded yet</p>
+            <p className="text-xs text-slate-500 mt-1 mb-5">Log a vendor voucher to track ITC credits.</p>
+            <button
+              onClick={() => setShowAddModal(true)}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-[#6730e3] to-[#2563eb] text-white text-xs font-bold cursor-pointer"
+            >
+              <Plus className="w-4 h-4" /> Record New Expense
+            </button>
+          </div>
         ) : (
-          <div className="overflow-x-auto w-full no-scrollbar">
-            <table className="w-full text-left border-collapse min-w-[600px]">
+          <div className="overflow-x-auto w-full">
+            <table className="w-full text-left border-collapse min-w-[660px]">
               <thead>
-                <tr className="text-[11px] font-semibold text-[#999] bg-[#fafbfc] border-b border-[#e8ecf1] uppercase tracking-wider">
-                  <th className="py-3 px-4 whitespace-nowrap">Date</th>
-                  <th className="py-3 px-4 whitespace-nowrap">Category</th>
-                  <th className="py-3 px-4 whitespace-nowrap">Vendor Name & GSTIN</th>
-                  <th className="py-3 px-4 whitespace-nowrap">Payment Mode</th>
-                  <th className="py-3 px-4 text-right whitespace-nowrap">Input GST</th>
-                  <th className="py-3 px-4 text-right whitespace-nowrap">Total Amount</th>
+                <tr className="text-[11px] font-bold text-slate-400 bg-white border-b border-slate-100 uppercase tracking-wider">
+                  <th className="py-3.5 px-5 whitespace-nowrap">Date</th>
+                  <th className="py-3.5 px-4 whitespace-nowrap">Category</th>
+                  <th className="py-3.5 px-4 whitespace-nowrap">Vendor &amp; GSTIN</th>
+                  <th className="py-3.5 px-4 whitespace-nowrap">Payment Mode</th>
+                  <th className="py-3.5 px-4 text-right whitespace-nowrap">Input GST</th>
+                  <th className="py-3.5 px-5 text-right whitespace-nowrap">Total Amount</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#f0f0f0] text-xs">
+              <tbody className="divide-y divide-slate-100 text-sm">
                 {expenses.map((exp) => (
-                  <tr key={exp.id} className="hover:bg-[#f8f9fa] transition-colors">
-                    <td className="py-3.5 px-4 text-[#999] whitespace-nowrap">
+                  <tr key={exp.id} className="hover:bg-slate-50/70 transition-colors">
+                    <td className="py-4 px-5 text-xs font-medium text-slate-500 whitespace-nowrap">
                       {new Date(exp.date).toLocaleDateString("en-IN", {
                         day: "2-digit",
                         month: "short",
                         year: "numeric",
                       })}
                     </td>
-                    <td className="py-3.5 px-4 whitespace-nowrap">
-                      <span className="px-2.5 py-0.5 rounded bg-purple-500/10 text-purple-300 font-semibold border border-purple-500/20">
+                    <td className="py-4 px-4 whitespace-nowrap">
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-violet-50 text-violet-700 border border-violet-200/70">
                         {exp.category}
                       </span>
                     </td>
-                    <td className="py-3.5 px-4 whitespace-nowrap">
-                      <div className="font-bold text-[#1f2029]">{exp.vendorName || "General Vendor"}</div>
-                      {exp.gstin && <div className="text-[10px] font-mono text-[#999]">GSTIN: {exp.gstin}</div>}
+                    <td className="py-4 px-4 whitespace-nowrap">
+                      <div className="font-bold text-slate-900">
+                        {exp.vendorName || "General Vendor"}
+                      </div>
+                      {exp.gstin && (
+                        <div className="text-[10px] font-mono text-slate-500 mt-0.5">
+                          GSTIN: {exp.gstin}
+                        </div>
+                      )}
                     </td>
-                    <td className="py-3.5 px-4 uppercase text-[#666] text-[11px] whitespace-nowrap">
+                    <td className="py-4 px-4 uppercase text-slate-600 text-xs font-semibold whitespace-nowrap">
                       {exp.paymentMode}
                     </td>
-                    <td className="py-3.5 px-4 text-right font-semibold text-purple-400 whitespace-nowrap">
+                    <td className="py-4 px-4 text-right font-bold text-violet-700 tabular-nums whitespace-nowrap">
                       ₹{exp.taxAmount.toLocaleString("en-IN")}
                     </td>
-                    <td className="py-3.5 px-4 text-right font-black text-[#1f2029] whitespace-nowrap">
+                    <td className="py-4 px-5 text-right font-black text-slate-900 tabular-nums whitespace-nowrap">
                       ₹{exp.amount.toLocaleString("en-IN")}
                     </td>
                   </tr>
@@ -184,38 +282,41 @@ export function ExpensesView() {
 
       {/* Record Expense Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white border border-[#e8ecf1] rounded-2xl w-full max-w-[95vw] sm:max-w-lg overflow-hidden shadow-[0_10px_40px_rgba(0,0,0,0.12)]">
-            <div className="p-5 border-b border-[#e8ecf1] flex items-center justify-between">
-              <h3 className="text-base font-bold text-[#1f2029] flex items-center gap-2">
-                <Wallet className="w-5 h-5 text-purple-400" /> Record Business Expense
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl">
+            <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between">
+              <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                <Wallet className="w-5 h-5 text-[#6730e3]" /> Record Business Expense
               </h3>
-              <button onClick={() => setShowAddModal(false)} className="text-[#999] hover:text-[#1f2029]">
+              <button
+                onClick={() => setShowAddModal(false)}
+                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-800 hover:bg-slate-200/60 cursor-pointer"
+              >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleCreateExpense} className="p-5 space-y-4 text-xs max-h-[75vh] overflow-y-auto">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <form onSubmit={handleCreateExpense} className="p-6 space-y-4 text-xs max-h-[75vh] overflow-y-auto">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="block text-[#999] mb-1 font-semibold">Expense Category *</label>
+                  <label className="block text-slate-700 mb-1.5 font-bold">Category *</label>
                   <select
                     value={newExpense.category}
                     onChange={(e) => setNewExpense({ ...newExpense, category: e.target.value })}
-                    className="w-full bg-[#f8f9fa] border border-[#e8ecf1] rounded-xl px-3 py-2 text-[#1f2029] focus:outline-none focus:border-purple-500"
+                    className="w-full h-10 bg-slate-50/70 border border-slate-200 rounded-xl px-3 text-sm text-slate-900 focus:outline-none focus:border-indigo-500"
                   >
-                    <option value="Rent">Rent & Real Estate</option>
-                    <option value="Utility">Electricity & Utility</option>
-                    <option value="Salary">Salary & Staff Expenses</option>
-                    <option value="Transport">Transport & Logistics</option>
-                    <option value="Office">Office Supplies & Stationery</option>
-                    <option value="Maintenance">Repair & Maintenance</option>
+                    <option value="Rent">Rent &amp; Real Estate</option>
+                    <option value="Utility">Electricity &amp; Utility</option>
+                    <option value="Salary">Salary &amp; Staff</option>
+                    <option value="Transport">Transport &amp; Logistics</option>
+                    <option value="Office">Office Supplies</option>
+                    <option value="Maintenance">Repair &amp; Maintenance</option>
                     <option value="Purchase">Vendor Purchase</option>
-                    <option value="Other">Other Miscellaneous</option>
+                    <option value="Other">Other</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[#999] mb-1 font-semibold">Total Amount (₹) *</label>
+                  <label className="block text-slate-700 mb-1.5 font-bold">Total Amount (₹) *</label>
                   <input
                     type="number"
                     required
@@ -223,52 +324,52 @@ export function ExpensesView() {
                     placeholder="25000"
                     value={newExpense.amount}
                     onChange={(e) => setNewExpense({ ...newExpense, amount: e.target.value })}
-                    className="w-full bg-[#f8f9fa] border border-[#e8ecf1] rounded-xl px-3 py-2 text-[#1f2029] focus:outline-none focus:border-purple-500"
+                    className="w-full h-10 bg-slate-50/70 border border-slate-200 rounded-xl px-3.5 text-sm font-bold text-slate-900 focus:outline-none focus:border-indigo-500"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="block text-[#999] mb-1 font-semibold">Vendor / Beneficiary Name</label>
+                  <label className="block text-slate-700 mb-1.5 font-bold">Vendor Name</label>
                   <input
                     type="text"
                     placeholder="e.g. Airtel Broadband"
                     value={newExpense.vendorName}
                     onChange={(e) => setNewExpense({ ...newExpense, vendorName: e.target.value })}
-                    className="w-full bg-[#f8f9fa] border border-[#e8ecf1] rounded-xl px-3 py-2 text-[#1f2029] focus:outline-none focus:border-purple-500"
+                    className="w-full h-10 bg-slate-50/70 border border-slate-200 rounded-xl px-3.5 text-sm text-slate-900 focus:outline-none focus:border-indigo-500"
                   />
                 </div>
                 <div>
-                  <label className="block text-[#999] mb-1 font-semibold">Vendor GSTIN (For ITC)</label>
+                  <label className="block text-slate-700 mb-1.5 font-bold">Vendor GSTIN (ITC)</label>
                   <input
                     type="text"
                     placeholder="27AAACG0000A1Z2"
                     value={newExpense.gstin}
                     onChange={(e) => setNewExpense({ ...newExpense, gstin: e.target.value })}
-                    className="w-full bg-[#f8f9fa] border border-[#e8ecf1] rounded-xl px-3 py-2 text-[#1f2029] font-mono uppercase focus:outline-none focus:border-purple-500"
+                    className="w-full h-10 bg-slate-50/70 border border-slate-200 rounded-xl px-3.5 text-sm font-mono uppercase text-slate-900 focus:outline-none focus:border-indigo-500"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="block text-[#999] mb-1 font-semibold">Input GST Tax Amount (₹)</label>
+                  <label className="block text-slate-700 mb-1.5 font-bold">Input GST Amount (₹)</label>
                   <input
                     type="number"
                     step="0.01"
                     placeholder="4500"
                     value={newExpense.taxAmount}
                     onChange={(e) => setNewExpense({ ...newExpense, taxAmount: e.target.value })}
-                    className="w-full bg-[#f8f9fa] border border-[#e8ecf1] rounded-xl px-3 py-2 text-[#1f2029] focus:outline-none focus:border-purple-500"
+                    className="w-full h-10 bg-slate-50/70 border border-slate-200 rounded-xl px-3.5 text-sm text-slate-900 focus:outline-none focus:border-indigo-500"
                   />
                 </div>
                 <div>
-                  <label className="block text-[#999] mb-1 font-semibold">Payment Mode</label>
+                  <label className="block text-slate-700 mb-1.5 font-bold">Payment Mode</label>
                   <select
                     value={newExpense.paymentMode}
                     onChange={(e) => setNewExpense({ ...newExpense, paymentMode: e.target.value })}
-                    className="w-full bg-[#f8f9fa] border border-[#e8ecf1] rounded-xl px-3 py-2 text-[#1f2029] focus:outline-none focus:border-purple-500"
+                    className="w-full h-10 bg-slate-50/70 border border-slate-200 rounded-xl px-3 text-sm text-slate-900 focus:outline-none focus:border-indigo-500"
                   >
                     <option value="bank">Bank Transfer / Cheque</option>
                     <option value="upi">UPI / GPay / PhonePe</option>
@@ -278,27 +379,27 @@ export function ExpensesView() {
               </div>
 
               <div>
-                <label className="block text-[#999] mb-1 font-semibold">Notes / Voucher Description</label>
+                <label className="block text-slate-700 mb-1.5 font-bold">Notes</label>
                 <input
                   type="text"
-                  placeholder="e.g. Monthly office rent for July 2026"
+                  placeholder="e.g. Monthly office rent"
                   value={newExpense.notes}
                   onChange={(e) => setNewExpense({ ...newExpense, notes: e.target.value })}
-                  className="w-full bg-[#f8f9fa] border border-[#e8ecf1] rounded-xl px-3 py-2 text-[#1f2029] focus:outline-none focus:border-purple-500"
+                  className="w-full h-10 bg-slate-50/70 border border-slate-200 rounded-xl px-3.5 text-sm text-slate-900 focus:outline-none focus:border-indigo-500"
                 />
               </div>
 
-              <div className="flex items-center justify-end space-x-3 pt-3 border-t border-[#e8ecf1]">
+              <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => setShowAddModal(false)}
-                  className="px-4 py-2 rounded-xl bg-[#f8f9fa] text-[#666] hover:bg-[#f0f0f0]"
+                  className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-[#1f2029] font-bold"
+                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#6730e3] to-[#2563eb] hover:opacity-95 text-white text-sm font-bold shadow-md cursor-pointer"
                 >
                   Save Voucher
                 </button>
