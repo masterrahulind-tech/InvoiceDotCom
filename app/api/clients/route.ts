@@ -1,32 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSession } from "@/lib/auth";
+import { getActiveBusinessContext } from "@/lib/auth";
 import { clientSchema } from "@/lib/validators/client";
 
-// GET — list all clients for the authenticated user's business profile
+// GET — list all clients for the authenticated user's active business profiles
 export async function GET(request: NextRequest) {
-  const session = await getSession();
-  if (!session) {
+  const ctx = await getActiveBusinessContext();
+  if (!ctx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const { searchParams } = new URL(request.url);
   const businessProfileId = searchParams.get("businessProfileId");
 
-  // Get user's business profiles
-  const userProfiles = await prisma.businessProfile.findMany({
-    where: { userId: session.userId },
-    select: { id: true },
-  });
-  const profileIds = userProfiles.map((p) => p.id);
-
-  if (profileIds.length === 0) {
-    return NextResponse.json({ clients: [] });
-  }
-
-  const where = businessProfileId && profileIds.includes(businessProfileId)
-    ? { businessProfileId }
-    : { businessProfileId: { in: profileIds } };
+  const where =
+    businessProfileId && ctx.businessProfileIds.includes(businessProfileId)
+      ? { businessProfileId }
+      : { businessProfileId: { in: ctx.businessProfileIds } };
 
   const clients = await prisma.client.findMany({
     where,
@@ -38,8 +28,8 @@ export async function GET(request: NextRequest) {
 
 // POST — create a new client
 export async function POST(request: NextRequest) {
-  const session = await getSession();
-  if (!session) {
+  const ctx = await getActiveBusinessContext();
+  if (!ctx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -54,15 +44,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Verify the business profile belongs to this user
-    const profile = await prisma.businessProfile.findFirst({
-      where: {
-        id: parsed.data.businessProfileId,
-        userId: session.userId,
-      },
-    });
-
-    if (!profile) {
+    if (!ctx.businessProfileIds.includes(parsed.data.businessProfileId)) {
       return NextResponse.json(
         { error: "Business profile not found" },
         { status: 404 }

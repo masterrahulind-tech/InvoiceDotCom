@@ -11,6 +11,7 @@ import {
   ArrowLeftRight,
   TrendingUp,
 } from "lucide-react";
+import { escapeCsvCell } from "@/lib/csv";
 
 interface TxnRow {
   id: string;
@@ -78,7 +79,7 @@ export default function TransactionsPage() {
       ["ID", "Date", "Description", "Type", "Category", "Amount (INR)"],
       ...filtered.map((t) => [t.id, t.date, t.description, t.type === "in" ? "Money In" : "Money Out", t.category, String(t.amount)]),
     ]
-      .map((r) => r.map((v) => `"${v.replace(/"/g, '""')}"`).join(","))
+      .map((r) => r.map((v) => escapeCsvCell(v)).join(","))
       .join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);

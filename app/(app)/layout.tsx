@@ -37,6 +37,7 @@ export default function AppLayout({
   const [gstin, setGstin] = useState("...");
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
 
   useEffect(() => {
     async function fetchHeaderData() {
@@ -116,8 +117,11 @@ export default function AppLayout({
                   >
                     Invoice<span className="font-normal text-[#6730e3]">DotCom</span>
                   </span>
-                  <span className="text-[10px] font-bold text-[#6730e3] uppercase tracking-[0.06em] mt-0.5 whitespace-nowrap">
-                    Vyapar &amp; Khatabook Edition
+                  <span className="mt-1 inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.06em] whitespace-nowrap">
+                    <span className="px-1.5 py-0.5 rounded bg-gradient-to-r from-[#6730e3] to-[#2563eb] text-white font-extrabold leading-none shadow-xs">
+                      IDC
+                    </span>
+                    <span className="text-slate-500">Business Suite</span>
                   </span>
                 </div>
               </Link>
@@ -154,13 +158,33 @@ export default function AppLayout({
                 </kbd>
               </button>
 
-              <button
-                className="relative inline-flex items-center justify-center w-9 h-9 rounded-xl border border-slate-200 bg-white hover:border-indigo-300 hover:bg-indigo-50/40 text-slate-500 hover:text-indigo-600 transition-all cursor-pointer shadow-xs"
-                title="Notifications"
-              >
-                <Bell className="w-4 h-4" />
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white" />
-              </button>
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setNotifOpen((open) => !open)}
+                  className="relative inline-flex items-center justify-center w-9 h-9 rounded-xl border border-slate-200 bg-white hover:border-indigo-300 hover:bg-indigo-50/40 text-slate-500 hover:text-indigo-600 transition-all cursor-pointer shadow-xs"
+                  title="Notifications"
+                  aria-expanded={notifOpen}
+                >
+                  <Bell className="w-4 h-4" />
+                </button>
+                {notifOpen && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-40"
+                      onClick={() => setNotifOpen(false)}
+                    />
+                    <div className="absolute right-0 mt-2 w-72 z-50 rounded-2xl bg-white border border-slate-200 shadow-xl p-4">
+                      <div className="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">
+                        Notifications
+                      </div>
+                      <p className="text-xs text-slate-500 leading-relaxed">
+                        You&apos;re all caught up. No new notifications right now.
+                      </p>
+                    </div>
+                  </>
+                )}
+              </div>
 
               {isSuperAdmin && (
                 <Link

@@ -1,37 +1,75 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { getActiveBusinessContext } from "@/lib/auth";
 
-export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
+const ledgerEntrySchema = z.object({
+  type: z.enum(["GAVE", "GOT"]),
+  amount: z.coerce.number().finite().positive("Amount must be greater than zero"),
+  paymentMode: z.enum(["cash", "upi", "bank", "card", "cheque", "other"]).optional().default("cash"),
+  notes: z.string().trim().max(500).optional().default(""),
+  date: z.string().optional(),
+});
+
+interface StatementEntry {
+  id: string;
+  date: Date;
+  type: string;
+  title: string;
+  amount: number;
+  paymentMode: string;
+  notes: string;
+  invoiceId?: string | null;
+}
+
+export async function GET(
+  _req: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
   try {
+    const ctx = await getActiveBusinessContext();
+    if (!ctx) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const { id } = await params;
-    const party = await prisma.client.findUnique({
-      where: { id },
+    const party = await prisma.client.findFirst({
+      where: { id, businessProfileId: ctx.activeProfileId },
     });
 
     if (!party) {
       return NextResponse.json({ error: "Party not found" }, { status: 404 });
     }
 
-    const invoices = await prisma.invoice.findMany({
-      where: { clientId: id },
-      select: {
-        id: true,
-        invoiceNo: true,
-        totalAmount: true,
-        paidAmount: true,
-        status: true,
-        createdAt: true,
-      },
-      orderBy: { createdAt: "asc" }
-    });
+    const [invoices, transactions] = await Promise.all([
+      prisma.invoice.findMany({
+        where: {
+          clientId: id,
+          businessProfileId: ctx.activeProfileId,
+          documentType: "INVOICE",
+          status: { not: "draft" },
+        },
+        select: {
+          id: true,
+          invoiceNo: true,
+          totalAmount: true,
+          paidAmount: true,
+          status: true,
+          createdAt: true,
+        },
+        orderBy: { createdAt: "asc" },
+      }),
+      prisma.partyTransaction.findMany({
+        where: {
+          clientId: id,
+          businessProfileId: ctx.activeProfileId,
+          invoiceId: null,
+        },
+        orderBy: { date: "asc" },
+      }),
+    ]);
 
-    const transactions = await prisma.partyTransaction.findMany({
-      where: { clientId: id, invoiceId: null },
-      orderBy: { date: "asc" }
-    });
-
-    // Merge invoices & manual ledger entries into chronological passbook statement
-    const statement: any[] = [];
+    const statement: StatementEntry[] = [];
 
     if (party.openingBalance > 0) {
       statement.push({
@@ -45,11 +83,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       });
     }
 
-    invoices.forEach(inv => {
+    invoices.forEach((inv) => {
+      if (inv.status === "refunded") return;
+
       statement.push({
         id: `inv-${inv.id}`,
         date: inv.createdAt,
-        type: "GAVE", // Bill given
+        type: "GAVE",
         title: `Invoice #${inv.invoiceNo}`,
         amount: inv.totalAmount,
         paymentMode: "Invoice",
@@ -61,7 +101,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
         statement.push({
           id: `inv-paid-${inv.id}`,
           date: inv.createdAt,
-          type: "GOT", // Payment received for invoice
+          type: "GOT",
           title: `Payment for Invoice #${inv.invoiceNo}`,
           amount: inv.paidAmount,
           paymentMode: "Payment",
@@ -71,11 +111,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       }
     });
 
-    transactions.forEach(tx => {
+    transactions.forEach((tx) => {
       statement.push({
         id: tx.id,
         date: tx.date,
-        type: tx.type, // GAVE or GOT
+        type: tx.type,
         title: tx.type === "GAVE" ? "You Gave (Debit)" : "You Got (Credit)",
         amount: tx.amount,
         paymentMode: tx.paymentMode,
@@ -84,12 +124,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       });
     });
 
-    // Sort by date ascending
     statement.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
-    // Compute running balance
     let runningBal = 0;
-    const statementWithRunningBal = statement.map(entry => {
+    const statementWithRunningBal = statement.map((entry) => {
       if (entry.type === "GAVE") {
         runningBal += entry.amount;
       } else {
@@ -109,40 +147,61 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       finalBalance: Math.abs(runningBal),
       finalStatus: runningBal >= 0 ? "receivable" : "payable",
     });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || "Failed to fetch ledger statement" }, { status: 500 });
+  } catch (error) {
+    console.error("GET /api/parties/[id]/ledger error:", error);
+    return NextResponse.json({ error: "Failed to fetch ledger statement" }, { status: 500 });
   }
 }
 
-export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function POST(
+  req: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
   try {
-    const { id } = await params;
-    const body = await req.json();
-    const { type, amount, paymentMode, notes, date } = body;
-
-    if (!type || !amount) {
-      return NextResponse.json({ error: "Transaction type and amount are required" }, { status: 400 });
+    const ctx = await getActiveBusinessContext();
+    if (!ctx) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const party = await prisma.client.findUnique({ where: { id } });
+    const { id } = await params;
+    const party = await prisma.client.findFirst({
+      where: { id, businessProfileId: ctx.activeProfileId },
+      select: { id: true, businessProfileId: true },
+    });
+
     if (!party) {
       return NextResponse.json({ error: "Party not found" }, { status: 404 });
+    }
+
+    const body = await req.json();
+    const parsed = ledgerEntrySchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Invalid ledger entry", details: parsed.error.flatten() },
+        { status: 400 }
+      );
+    }
+
+    const parsedDate = parsed.data.date ? new Date(parsed.data.date) : new Date();
+    if (Number.isNaN(parsedDate.getTime())) {
+      return NextResponse.json({ error: "Invalid date" }, { status: 400 });
     }
 
     const transaction = await prisma.partyTransaction.create({
       data: {
         businessProfileId: party.businessProfileId,
         clientId: party.id,
-        type: type, // GAVE or GOT
-        amount: parseFloat(amount),
-        paymentMode: paymentMode || "cash",
-        notes: notes || "",
-        date: date ? new Date(date) : new Date(),
-      }
+        type: parsed.data.type,
+        amount: parsed.data.amount,
+        paymentMode: parsed.data.paymentMode,
+        notes: parsed.data.notes,
+        date: parsedDate,
+      },
     });
 
     return NextResponse.json(transaction, { status: 201 });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || "Failed to record ledger entry" }, { status: 500 });
+  } catch (error) {
+    console.error("POST /api/parties/[id]/ledger error:", error);
+    return NextResponse.json({ error: "Failed to record ledger entry" }, { status: 500 });
   }
 }

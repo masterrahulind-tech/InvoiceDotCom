@@ -3,9 +3,38 @@ import { cookies } from "next/headers";
 import { prisma } from "./prisma";
 
 export const AUTH_COOKIE_NAME = "invoicedotcom_session";
-const JWT_SECRET = new TextEncoder().encode(
-  process.env.JWT_SECRET || "dev_jwt_secret_replace_in_production"
-);
+
+function getJwtSecret(): Uint8Array {
+  const secret = process.env.JWT_SECRET;
+  const isPlaceholder =
+    !secret ||
+    secret.length < 32 ||
+    secret.includes("replace_with") ||
+    secret.includes("dev_jwt_secret");
+
+  if (isPlaceholder) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error(
+        "CRITICAL SECURITY ERROR: JWT_SECRET environment variable must be set to a strong random string (at least 32 characters)."
+      );
+    }
+    throw new Error(
+      "JWT_SECRET is missing or uses a placeholder value. Set a strong secret (32+ chars) in .env."
+    );
+  }
+
+  return new TextEncoder().encode(secret);
+}
+
+export function buildAuthCookieOptions(rememberMe = true) {
+  return {
+    httpOnly: true,
+    sameSite: "lax" as const,
+    path: "/",
+    secure: process.env.NODE_ENV === "production",
+    ...(rememberMe ? { maxAge: 60 * 60 * 24 * 7 } : {}),
+  };
+}
 
 export interface SessionPayload {
   userId: string;
@@ -13,11 +42,14 @@ export interface SessionPayload {
   name: string;
 }
 
-export async function createSession(user: {
-  id: string;
-  identifier: string;
-  name: string;
-}): Promise<string> {
+export async function createSession(
+  user: {
+    id: string;
+    identifier: string;
+    name: string;
+  },
+  rememberMe = true
+): Promise<string> {
   const token = await new SignJWT({
     userId: user.id,
     identifier: user.identifier,
@@ -25,8 +57,8 @@ export async function createSession(user: {
   })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
-    .setExpirationTime("7d")
-    .sign(JWT_SECRET);
+    .setExpirationTime(rememberMe ? "7d" : "12h")
+    .sign(getJwtSecret());
 
   return token;
 }
@@ -35,7 +67,7 @@ export async function verifySession(
   token: string
 ): Promise<SessionPayload | null> {
   try {
-    const { payload } = await jwtVerify(token, JWT_SECRET);
+    const { payload } = await jwtVerify(token, getJwtSecret());
     return payload as unknown as SessionPayload;
   } catch {
     return null;
@@ -62,29 +94,58 @@ export async function getCurrentUser() {
         },
       },
       businessMembers: {
+        where: { status: "ACTIVE" },
         include: {
           businessProfile: {
             include: {
               paymentMethods: true,
-            }
+            },
           },
-          branch: true
-        }
-      }
+          branch: true,
+        },
+      },
     },
   });
 
   return user;
 }
 
-export async function requireRole(userId: string, businessProfileId: string, allowedRoles: string[]) {
+export async function getActiveBusinessContext() {
+  const user = await getCurrentUser();
+  if (!user) return null;
+
+  const ownedProfile = user.businessProfiles[0] ?? null;
+  const activeMember = user.businessMembers[0] ?? null;
+  const activeProfileId = ownedProfile?.id ?? activeMember?.businessProfileId ?? null;
+
+  if (!activeProfileId) return null;
+
+  const businessProfileIds = new Set<string>([
+    ...user.businessProfiles.map((p) => p.id),
+    ...user.businessMembers.map((m) => m.businessProfileId),
+  ]);
+
+  return {
+    user,
+    activeProfileId,
+    businessProfileIds: Array.from(businessProfileIds),
+    activeMember,
+    ownedProfile,
+  };
+}
+
+export async function requireRole(
+  userId: string,
+  businessProfileId: string,
+  allowedRoles: string[]
+) {
   const member = await prisma.businessMember.findUnique({
     where: {
       userId_businessProfileId: {
         userId,
-        businessProfileId
-      }
-    }
+        businessProfileId,
+      },
+    },
   });
 
   if (!member) return false;

@@ -10,6 +10,7 @@ import {
   Download,
   Check,
 } from "lucide-react";
+import { escapeCsvCell } from "@/lib/csv";
 
 interface CommissionRow {
   id: string;
@@ -57,7 +58,7 @@ export default function CommissionsPage() {
       ["ID", "Property", "Client", "Type", "Date", "Status", "Amount (INR)"],
       ...filtered.map((c) => [c.id, c.property, c.client, c.type, c.date, c.status, String(c.amount)]),
     ]
-      .map((r) => r.map((v) => `"${v.replace(/"/g, '""')}"`).join(","))
+      .map((r) => r.map((v) => escapeCsvCell(v)).join(","))
       .join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);

@@ -1,24 +1,38 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUser } from "@/lib/auth";
+import { getActiveBusinessContext } from "@/lib/auth";
+
+const createExpenseSchema = z.object({
+  category: z.string().trim().min(1, "Category is required").max(100),
+  amount: z.coerce.number().finite().positive("Amount must be greater than zero"),
+  taxAmount: z.coerce.number().finite().min(0).optional().default(0),
+  vendorName: z.string().trim().max(200).optional().nullable(),
+  gstin: z.string().trim().max(20).optional().nullable(),
+  paymentMode: z
+    .enum(["cash", "upi", "bank", "card", "cheque", "other"])
+    .optional()
+    .default("cash"),
+  date: z.string().optional(),
+  notes: z.string().trim().max(500).optional().nullable(),
+});
 
 export async function GET(req: Request) {
   try {
-    const { searchParams } = new URL(req.url);
-    const category = searchParams.get("category") || "";
-
-    const user = await getCurrentUser();
-    const activeProfileId = user?.businessProfiles[0]?.id || user?.businessMembers[0]?.businessProfileId;
-    if (!user || !activeProfileId) {
+    const ctx = await getActiveBusinessContext();
+    if (!ctx) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    const { searchParams } = new URL(req.url);
+    const category = (searchParams.get("category") || "").trim();
+
     const expenses = await prisma.expense.findMany({
       where: {
-        businessProfileId: activeProfileId,
+        businessProfileId: ctx.activeProfileId,
         ...(category ? { category } : {}),
       },
-      orderBy: { date: "desc" }
+      orderBy: { date: "desc" },
     });
 
     const totalExpense = expenses.reduce((acc, exp) => acc + exp.amount, 0);
@@ -30,44 +44,53 @@ export async function GET(req: Request) {
         totalExpensesCount: expenses.length,
         totalExpense,
         totalInputGst,
-      }
+      },
     });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || "Failed to fetch expenses" }, { status: 500 });
+  } catch (error) {
+    console.error("GET /api/expenses error:", error);
+    return NextResponse.json({ error: "Failed to fetch expenses" }, { status: 500 });
   }
 }
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
-    const { category, amount, taxAmount, vendorName, gstin, paymentMode, date, notes } = body;
-
-    if (!category || !amount) {
-      return NextResponse.json({ error: "Category and amount are required" }, { status: 400 });
+    const ctx = await getActiveBusinessContext();
+    if (!ctx) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const user = await getCurrentUser();
-    const activeProfileId = user?.businessProfiles[0]?.id || user?.businessMembers[0]?.businessProfileId;
-    if (!user || !activeProfileId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const body = await req.json();
+    const parsed = createExpenseSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Invalid expense data", details: parsed.error.flatten() },
+        { status: 400 }
+      );
+    }
+
+    const data = parsed.data;
+    const parsedDate = data.date ? new Date(data.date) : new Date();
+    if (Number.isNaN(parsedDate.getTime())) {
+      return NextResponse.json({ error: "Invalid date" }, { status: 400 });
     }
 
     const expense = await prisma.expense.create({
       data: {
-        businessProfileId: activeProfileId,
-        category,
-        amount: parseFloat(amount),
-        taxAmount: parseFloat(taxAmount) || 0,
-        vendorName: vendorName || null,
-        gstin: gstin || null,
-        paymentMode: paymentMode || "cash",
-        date: date ? new Date(date) : new Date(),
-        notes: notes || null,
-      }
+        businessProfileId: ctx.activeProfileId,
+        category: data.category,
+        amount: data.amount,
+        taxAmount: data.taxAmount,
+        vendorName: data.vendorName || null,
+        gstin: data.gstin ? data.gstin.toUpperCase() : null,
+        paymentMode: data.paymentMode,
+        date: parsedDate,
+        notes: data.notes || null,
+      },
     });
 
     return NextResponse.json(expense, { status: 201 });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || "Failed to create expense" }, { status: 500 });
+  } catch (error) {
+    console.error("POST /api/expenses error:", error);
+    return NextResponse.json({ error: "Failed to create expense" }, { status: 500 });
   }
 }

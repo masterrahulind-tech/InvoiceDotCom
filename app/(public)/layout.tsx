@@ -1,5 +1,5 @@
-import Script from "next/script";
 import { getSession } from "@/lib/auth";
+import { AppCoScripts } from "@/components/AppCoScripts";
 
 export default async function PublicLayout({
   children,
@@ -29,17 +29,8 @@ export default async function PublicLayout({
 
       {children}
 
-      {/* AppCo JS Libraries */}
-      <Script src="/assets/jquery-3.6.1.min.js" strategy="beforeInteractive" />
-      <Script src="/assets/popper.min.js" strategy="afterInteractive" />
-      <Script src="/assets/bootstrap.min.js" strategy="afterInteractive" />
-      <Script src="/assets/jquery.easing.min.js" strategy="afterInteractive" />
-      <Script src="/assets/jquery.magnific-popup.min.js" strategy="afterInteractive" />
-      <Script src="/assets/owl.carousel.min.js" strategy="afterInteractive" />
-      <Script src="/assets/jquery.countdown.min.js" strategy="afterInteractive" />
-      <Script src="/assets/validator.min.js" strategy="afterInteractive" />
-      <Script src="/assets/wow.min.js" strategy="afterInteractive" />
-      <Script src="/assets/scripts.js" strategy="afterInteractive" />
+      {/* Load legacy AppCo JS sequentially on the client (landing route only) */}
+      <AppCoScripts />
     </>
   );
 }

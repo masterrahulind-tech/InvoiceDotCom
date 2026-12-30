@@ -1,12 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
-import { hashSync } from "bcryptjs";
+import { hash } from "bcryptjs";
+import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { signupSchema } from "@/lib/validators/auth";
-import { createSession, AUTH_COOKIE_NAME } from "@/lib/auth";
-import { cookies } from "next/headers";
+import {
+  createSession,
+  AUTH_COOKIE_NAME,
+  buildAuthCookieOptions,
+} from "@/lib/auth";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 export async function POST(request: NextRequest) {
   try {
+    const ip = getClientIp(request);
+    const ipLimit = checkRateLimit(`signup:ip:${ip}`, 10, 60 * 60 * 1000);
+    if (!ipLimit.allowed) {
+      return NextResponse.json(
+        { error: "Too many signup attempts. Please try again later." },
+        { status: 429, headers: { "Retry-After": String(ipLimit.retryAfterSec) } }
+      );
+    }
+
     const body = await request.json();
     const parsed = signupSchema.safeParse(body);
 
@@ -17,27 +31,28 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { identifier, name, password } = parsed.data;
+    const rawIdentifier = parsed.data.identifier.trim();
+    const isEmail = rawIdentifier.includes("@");
+    const identifier = isEmail ? rawIdentifier.toLowerCase() : rawIdentifier;
+    const name = parsed.data.name.trim();
 
-    // Check if user already exists
     const existingUser = await prisma.user.findFirst({
       where: {
         OR: [
-          { email: identifier },
-          { phone: identifier }
-        ]
+          { email: { equals: identifier, mode: "insensitive" } },
+          { phone: identifier },
+        ],
       },
     });
 
     if (existingUser) {
       return NextResponse.json(
-        { error: "Account already exists with this email or phone number. Please log in." },
-        { status: 400 }
+        { error: "Unable to create account with these details. Please sign in or reset your password." },
+        { status: 409 }
       );
     }
 
-    const isEmail = identifier.includes("@");
-    const passwordHash = hashSync(password, 10);
+    const passwordHash = await hash(parsed.data.password, 12);
 
     const user = await prisma.user.create({
       data: {
@@ -50,7 +65,7 @@ export async function POST(request: NextRequest) {
 
     const sessionToken = await createSession({
       id: user.id,
-      identifier: identifier,
+      identifier,
       name: user.name,
     });
 
@@ -58,20 +73,17 @@ export async function POST(request: NextRequest) {
     cookieStore.set({
       name: AUTH_COOKIE_NAME,
       value: sessionToken,
-      httpOnly: true,
-      path: "/",
-      secure: process.env.NODE_ENV === "production",
-      maxAge: 60 * 60 * 24 * 7, // 7 days
+      ...buildAuthCookieOptions(true),
     });
 
     return NextResponse.json({
       success: true,
       user: { id: user.id, name: user.name },
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Signup error:", error);
     return NextResponse.json(
-      { error: "Signup Failed: " + (error?.message || String(error)) },
+      { error: "Failed to create account" },
       { status: 500 }
     );
   }

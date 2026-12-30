@@ -18,10 +18,13 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
   const loadInvoice = async () => {
     try {
       setLoading(true);
-      const res = await fetch(`/api/invoices`);
+      const res = await fetch(`/api/invoices/${id}`);
+      if (!res.ok) {
+        setInvoice(null);
+        return;
+      }
       const data = await res.json();
-      const found = (data.invoices || []).find((i: any) => i.id === id);
-      setInvoice(found || null);
+      setInvoice(data.invoice || null);
     } catch (e) {
       console.error(e);
     } finally {
@@ -66,7 +69,8 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
   }
 
   const clientPhone = invoice.client?.phone;
-  const whatsappMsg = `Hello ${invoice.client?.name}, here is your GST Invoice #${invoice.invoiceNo} from Apex Digital Solutions for total ₹${invoice.totalAmount.toLocaleString("en-IN")}. Paid: ₹${invoice.paidAmount.toLocaleString("en-IN")}. Thank you!`;
+  const senderName = invoice.businessProfile?.businessName || "InvoiceDotCom";
+  const whatsappMsg = `Hello ${invoice.client?.name}, here is your GST Invoice #${invoice.invoiceNo} from ${senderName} for total ₹${invoice.totalAmount.toLocaleString("en-IN")}. Paid: ₹${invoice.paidAmount.toLocaleString("en-IN")}. Thank you!`;
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
@@ -82,7 +86,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
               href={`https://wa.me/${clientPhone.replace(/[^0-9]/g, "")}?text=${encodeURIComponent(whatsappMsg)}`}
               target="_blank"
               rel="noreferrer"
-              className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-[#1f2029] shadow-md flex items-center gap-1.5"
+              className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-md flex items-center gap-1.5"
             >
               <Send className="w-3.5 h-3.5" /> Share on WhatsApp
             </a>
@@ -98,7 +102,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
           {invoice.status !== "paid" && (
             <button
               onClick={() => setShowPayModal(true)}
-              className="px-4 py-2 rounded-xl text-xs font-bold bg-[#6730e3] hover:bg-[#6730e3] text-[#1f2029] shadow-md flex items-center gap-1.5"
+              className="px-4 py-2 rounded-xl text-xs font-bold bg-[#6730e3] hover:bg-[#5724c7] text-white shadow-md flex items-center gap-1.5"
             >
               <CreditCard className="w-3.5 h-3.5" /> Settle Payment
             </button>
@@ -145,6 +149,8 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
                 <input
                   type="number"
                   required
+                  min="0.01"
+                  max={Math.max(0.01, invoice.totalAmount - invoice.paidAmount)}
                   step="0.01"
                   placeholder="e.g. 5000"
                   value={payAmount}
@@ -176,7 +182,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-[#1f2029] font-bold"
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold"
                 >
                   Confirm Settlement
                 </button>

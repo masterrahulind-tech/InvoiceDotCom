@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "InvoiceDotCom — Vyapar & Khatabook Edition GST Billing & Accounting",
+  title: "InvoiceDotCom (IDC) — GST Billing, Inventory & Accounting Suite",
   description:
     "Create interactive, GST-compliant invoices, track inventory, party ledgers, and GSTR reports.",
 };
@@ -13,7 +13,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="h-full antialiased light">
+    <html lang="en" data-scroll-behavior="smooth" className="h-full antialiased light">
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />

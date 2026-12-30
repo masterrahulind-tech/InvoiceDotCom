@@ -1,37 +1,47 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { getSession } from "@/lib/auth";
+import { getActiveBusinessContext } from "@/lib/auth";
 import { invoiceCreateSchema } from "@/lib/validators/invoice";
+import { computeInvoiceTotals } from "@/lib/invoice-tax";
 
-async function verifyInvoiceOwnership(invoiceId: string, userId: string) {
-  const invoice = await prisma.invoice.findUnique({
-    where: { id: invoiceId },
+const recordPaymentSchema = z.object({
+  amount: z.coerce.number().finite().positive("Payment amount must be greater than zero"),
+  paymentMode: z
+    .enum(["upi", "bank", "cash", "card", "cheque", "other"])
+    .optional()
+    .default("upi"),
+  transactionRef: z.string().trim().max(120).optional().nullable(),
+});
+
+async function getAuthorizedInvoice(invoiceId: string, businessProfileIds: string[]) {
+  return prisma.invoice.findFirst({
+    where: {
+      id: invoiceId,
+      businessProfileId: { in: businessProfileIds },
+    },
     include: {
-      businessProfile: { select: { userId: true } },
+      businessProfile: true,
       lineItems: true,
       customFields: true,
       client: true,
+      payments: true,
     },
   });
-
-  if (!invoice || invoice.businessProfile.userId !== userId) {
-    return null;
-  }
-  return invoice;
 }
 
-// GET â€” get a single invoice
+// GET — get a single invoice
 export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await getSession();
-  if (!session) {
+  const ctx = await getActiveBusinessContext();
+  if (!ctx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const { id } = await params;
-  const invoice = await verifyInvoiceOwnership(id, session.userId);
+  const invoice = await getAuthorizedInvoice(id, ctx.businessProfileIds);
   if (!invoice) {
     return NextResponse.json({ error: "Invoice not found" }, { status: 404 });
   }
@@ -39,18 +49,18 @@ export async function GET(
   return NextResponse.json({ invoice });
 }
 
-// PUT â€” update an invoice
+// PUT — update an invoice using consistent GST tax calculation
 export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await getSession();
-  if (!session) {
+  const ctx = await getActiveBusinessContext();
+  if (!ctx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const { id } = await params;
-  const existing = await verifyInvoiceOwnership(id, session.userId);
+  const existing = await getAuthorizedInvoice(id, ctx.businessProfileIds);
   if (!existing) {
     return NextResponse.json({ error: "Invoice not found" }, { status: 404 });
   }
@@ -70,69 +80,99 @@ export async function PUT(
       clientId,
       templateId,
       invoiceNo,
+      billingType,
+      placeOfSupply,
       status,
       currency,
       dueDate,
       notes,
+      terms,
+      vehicleNo,
+      ewayBillNo,
+      transportMode,
       lineItems,
       customFields = [],
     } = parsed.data;
 
-    // Verify client belongs to the business profile
     const client = await prisma.client.findFirst({
       where: { id: clientId, businessProfileId: existing.businessProfileId },
     });
 
     if (!client) {
-      return NextResponse.json({ error: "Client not found under this business profile" }, { status: 404 });
+      return NextResponse.json(
+        { error: "Client not found under this business profile" },
+        { status: 404 }
+      );
     }
 
-    // Recalculate total amount
-    let totalAmount = 0;
-    const computedLineItems = lineItems.map((item) => {
-      const rate = item.rate;
-      const qty = item.qty;
-      const taxPercent = item.taxPercent || 0;
-      const subtotal = rate * qty;
-      const taxAmount = subtotal * (taxPercent / 100);
-      const amount = subtotal + taxAmount;
-      totalAmount += amount;
+    // Verify all referenced inventory items belong to this business profile
+    const itemIds = lineItems
+      .map((item) => item.itemId)
+      .filter((itemId): itemId is string => Boolean(itemId));
+    if (itemIds.length > 0) {
+      const ownedItems = await prisma.item.findMany({
+        where: { id: { in: itemIds }, businessProfileId: existing.businessProfileId },
+        select: { id: true },
+      });
+      const ownedSet = new Set(ownedItems.map((i) => i.id));
+      if (itemIds.some((itemId) => !ownedSet.has(itemId))) {
+        return NextResponse.json(
+          { error: "One or more line items reference an invalid inventory item." },
+          { status: 400 }
+        );
+      }
+    }
 
-      return {
-        description: item.description,
-        qty,
-        rate,
-        taxPercent,
-        amount,
-      };
+    const hasGst = Boolean(existing.businessProfile.gstin);
+    const supplierStateCode = existing.businessProfile.stateCode || "27";
+    const placeOfSupplyCode = placeOfSupply || client.stateCode || supplierStateCode;
+
+    const {
+      computedLineItems,
+      totalTaxableAmount,
+      totalDiscountAmount,
+      totalCgstAmount,
+      totalSgstAmount,
+      totalIgstAmount,
+      grandTotal,
+    } = computeInvoiceTotals(lineItems, {
+      hasGst,
+      supplierStateCode,
+      placeOfSupplyCode,
     });
 
+    const parsedDueDate = dueDate ? new Date(dueDate) : null;
+    if (parsedDueDate && Number.isNaN(parsedDueDate.getTime())) {
+      return NextResponse.json({ error: "Invalid due date" }, { status: 400 });
+    }
+
     const updatedInvoice = await prisma.$transaction(async (tx) => {
-      // 1. Delete existing line items
-      await tx.invoiceLineItem.deleteMany({
-        where: { invoiceId: id },
-      });
+      await tx.invoiceLineItem.deleteMany({ where: { invoiceId: id } });
+      await tx.invoiceCustomField.deleteMany({ where: { invoiceId: id } });
 
-      // 2. Delete existing custom fields
-      await tx.invoiceCustomField.deleteMany({
-        where: { invoiceId: id },
-      });
-
-      // 3. Update the invoice details and recreate relations
       return tx.invoice.update({
         where: { id },
         data: {
-          invoiceNo,
+          ...(invoiceNo ? { invoiceNo } : {}),
           clientId,
           templateId: templateId || null,
+          billingType: billingType || existing.billingType,
+          placeOfSupply: placeOfSupplyCode,
           status,
-          totalAmount,
+          taxableAmount: totalTaxableAmount,
+          discountAmount: totalDiscountAmount,
+          cgstAmount: totalCgstAmount,
+          sgstAmount: totalSgstAmount,
+          igstAmount: totalIgstAmount,
+          totalAmount: grandTotal,
           currency,
-          dueDate: dueDate ? new Date(dueDate) : null,
+          dueDate: parsedDueDate,
           notes,
-          lineItems: {
-            create: computedLineItems,
-          },
+          terms: terms ?? existing.terms,
+          vehicleNo,
+          ewayBillNo,
+          transportMode: transportMode || existing.transportMode,
+          lineItems: { create: computedLineItems },
           customFields: {
             create: customFields.map((cf) => ({
               fieldKey: cf.fieldKey,
@@ -143,6 +183,8 @@ export async function PUT(
         include: {
           lineItems: true,
           customFields: true,
+          client: true,
+          businessProfile: true,
         },
       });
     });
@@ -154,33 +196,53 @@ export async function PUT(
   }
 }
 
-// DELETE â€” delete an invoice
+// DELETE — delete an invoice and restore deducted stock
 export async function DELETE(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await getSession();
-  if (!session) {
+  const ctx = await getActiveBusinessContext();
+  if (!ctx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const { id } = await params;
-  const existing = await verifyInvoiceOwnership(id, session.userId);
+  const existing = await getAuthorizedInvoice(id, ctx.businessProfileIds);
   if (!existing) {
     return NextResponse.json({ error: "Invoice not found" }, { status: 404 });
   }
 
   try {
     await prisma.$transaction(async (tx) => {
-      // 1. Delete associated line items
+      // Restore inventory stock deducted for INVOICE documents
+      if (existing.documentType === "INVOICE") {
+        for (const item of existing.lineItems) {
+          if (item.itemId) {
+            await tx.item.updateMany({
+              where: { id: item.itemId, businessProfileId: existing.businessProfileId },
+              data: { stockQty: { increment: item.qty } },
+            });
+            await tx.stockMovement.create({
+              data: {
+                itemId: item.itemId,
+                changeQty: item.qty,
+                movementType: "return",
+                referenceId: existing.id,
+                notes: `Stock restored from deleted Invoice #${existing.invoiceNo}`,
+              },
+            });
+          }
+        }
+      }
+
       await tx.invoiceLineItem.deleteMany({ where: { invoiceId: id } });
-      // 2. Delete custom fields
       await tx.invoiceCustomField.deleteMany({ where: { invoiceId: id } });
-      // 3. Delete payments
       await tx.payment.deleteMany({ where: { invoiceId: id } });
-      // 4. Delete activity logs
       await tx.activityLog.deleteMany({ where: { invoiceId: id } });
-      // 5. Delete invoice itself
+      await tx.partyTransaction.updateMany({
+        where: { invoiceId: id },
+        data: { invoiceId: null },
+      });
       await tx.invoice.delete({ where: { id } });
     });
 
@@ -190,46 +252,57 @@ export async function DELETE(
     return NextResponse.json({ error: "Failed to delete invoice" }, { status: 500 });
   }
 }
-// PATCH — record a payment settlement
+
+// PATCH — record a validated payment settlement and create a Payment audit row
 export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await getSession();
-  if (!session) {
+  const ctx = await getActiveBusinessContext();
+  if (!ctx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const { id } = await params;
-  const existing = await verifyInvoiceOwnership(id, session.userId);
+  const existing = await getAuthorizedInvoice(id, ctx.businessProfileIds);
   if (!existing) {
     return NextResponse.json({ error: "Invoice not found" }, { status: 404 });
   }
 
   try {
     const body = await request.json();
-    const { amount, paymentMode } = body;
+    const parsed = recordPaymentSchema.safeParse(body);
 
-    if (!amount || amount <= 0) {
-      return NextResponse.json({ error: "Invalid payment amount" }, { status: 400 });
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Invalid payment details", details: parsed.error.flatten() },
+        { status: 400 }
+      );
     }
 
+    const { amount, paymentMode, transactionRef } = parsed.data;
     const newPaidAmount = existing.paidAmount + amount;
     const newStatus = newPaidAmount >= existing.totalAmount ? "paid" : "partially_paid";
 
     const updatedInvoice = await prisma.$transaction(async (tx) => {
-      // 1. Update invoice
-      const inv = await tx.invoice.update({
+      await tx.payment.create({
+        data: {
+          invoiceId: id,
+          amount,
+          mode: paymentMode,
+          transactionRef: transactionRef || null,
+          status: "completed",
+        },
+      });
+
+      return tx.invoice.update({
         where: { id },
         data: {
           paidAmount: newPaidAmount,
           status: newStatus,
-        }
+        },
+        include: { payments: true },
       });
-
-      // 2. We do NOT create PartyTransaction here anymore.
-      // Ledger handles invoice payments dynamically.
-      return inv;
     });
 
     return NextResponse.json({ success: true, invoice: updatedInvoice });

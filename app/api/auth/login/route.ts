@@ -1,12 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
-import { compareSync } from "bcryptjs";
+import { compare } from "bcryptjs";
+import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { loginSchema } from "@/lib/validators/auth";
-import { createSession, AUTH_COOKIE_NAME } from "@/lib/auth";
-import { cookies } from "next/headers";
+import {
+  createSession,
+  AUTH_COOKIE_NAME,
+  buildAuthCookieOptions,
+} from "@/lib/auth";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 export async function POST(request: NextRequest) {
   try {
+    const ip = getClientIp(request);
+    const ipLimit = checkRateLimit(`login:ip:${ip}`, 20, 15 * 60 * 1000);
+    if (!ipLimit.allowed) {
+      return NextResponse.json(
+        { error: "Too many login attempts. Please try again later." },
+        { status: 429, headers: { "Retry-After": String(ipLimit.retryAfterSec) } }
+      );
+    }
+
     const body = await request.json();
     const parsed = loginSchema.safeParse(body);
 
@@ -17,34 +31,37 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { identifier, password } = parsed.data;
+    const rawIdentifier = parsed.data.identifier.trim();
+    const identifier = rawIdentifier.includes("@")
+      ? rawIdentifier.toLowerCase()
+      : rawIdentifier;
+    const rememberMe = body?.rememberMe !== false;
 
-    // Find user by email or phone
+    const idLimit = checkRateLimit(`login:id:${identifier}`, 10, 15 * 60 * 1000);
+    if (!idLimit.allowed) {
+      return NextResponse.json(
+        { error: "Too many login attempts. Please try again later." },
+        { status: 429, headers: { "Retry-After": String(idLimit.retryAfterSec) } }
+      );
+    }
+
     const user = await prisma.user.findFirst({
       where: {
         OR: [
-          { email: identifier },
-          { phone: identifier }
-        ]
+          { email: { equals: identifier, mode: "insensitive" } },
+          { phone: identifier },
+        ],
       },
     });
 
-    if (!user) {
+    if (!user || !user.passwordHash) {
       return NextResponse.json(
         { error: "Invalid credentials" },
         { status: 401 }
       );
     }
 
-    if (!user.passwordHash) {
-      return NextResponse.json(
-        { error: "Please use 'Forgot Password' to set up your password." },
-        { status: 401 }
-      );
-    }
-
-    const isValid = compareSync(password, user.passwordHash);
-
+    const isValid = await compare(parsed.data.password, user.passwordHash);
     if (!isValid) {
       return NextResponse.json(
         { error: "Invalid credentials" },
@@ -52,20 +69,20 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const sessionToken = await createSession({
-      id: user.id,
-      identifier: identifier,
-      name: user.name,
-    });
+    const sessionToken = await createSession(
+      {
+        id: user.id,
+        identifier: user.email || identifier,
+        name: user.name,
+      },
+      rememberMe
+    );
 
     const cookieStore = await cookies();
     cookieStore.set({
       name: AUTH_COOKIE_NAME,
       value: sessionToken,
-      httpOnly: true,
-      path: "/",
-      secure: process.env.NODE_ENV === "production",
-      maxAge: 60 * 60 * 24 * 7, // 7 days
+      ...buildAuthCookieOptions(rememberMe),
     });
 
     return NextResponse.json({

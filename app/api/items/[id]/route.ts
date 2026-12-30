@@ -1,16 +1,41 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { getActiveBusinessContext } from "@/lib/auth";
 
-export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
+const updateItemSchema = z.object({
+  sku: z.string().trim().max(100).optional().nullable(),
+  name: z.string().trim().min(1).max(200).optional(),
+  category: z.string().trim().max(100).optional(),
+  unit: z.string().trim().max(30).optional(),
+  hsnCode: z.string().trim().max(20).optional().nullable(),
+  mrp: z.coerce.number().finite().min(0).optional(),
+  salePrice: z.coerce.number().finite().min(0).optional(),
+  purchasePrice: z.coerce.number().finite().min(0).optional(),
+  taxRate: z.coerce.number().finite().min(0).max(100).optional(),
+  lowStockThreshold: z.coerce.number().finite().min(0).optional(),
+  adjustStock: z.coerce.number().finite().optional(),
+  adjustNotes: z.string().trim().max(300).optional(),
+});
+
+export async function GET(
+  _req: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
   try {
+    const ctx = await getActiveBusinessContext();
+    if (!ctx) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const { id } = await params;
-    const item = await prisma.item.findUnique({
-      where: { id },
+    const item = await prisma.item.findFirst({
+      where: { id, businessProfileId: ctx.activeProfileId },
       include: {
         stockMovements: {
-          orderBy: { createdAt: "desc" }
-        }
-      }
+          orderBy: { createdAt: "desc" },
+        },
+      },
     });
 
     if (!item) {
@@ -18,69 +43,109 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     }
 
     return NextResponse.json(item);
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || "Failed to fetch item" }, { status: 500 });
+  } catch (error) {
+    console.error("GET /api/items/[id] error:", error);
+    return NextResponse.json({ error: "Failed to fetch item" }, { status: 500 });
   }
 }
 
-export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function PUT(
+  req: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
   try {
-    const { id } = await params;
-    const body = await req.json();
-    const { sku, name, category, unit, hsnCode, mrp, salePrice, purchasePrice, taxRate, lowStockThreshold, adjustStock, adjustNotes } = body;
+    const ctx = await getActiveBusinessContext();
+    if (!ctx) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
 
-    const existingItem = await prisma.item.findUnique({ where: { id } });
+    const { id } = await params;
+    const existingItem = await prisma.item.findFirst({
+      where: { id, businessProfileId: ctx.activeProfileId },
+    });
+
     if (!existingItem) {
       return NextResponse.json({ error: "Item not found" }, { status: 404 });
     }
 
-    let updatedStockQty = existingItem.stockQty;
-    let createMovement = null;
+    const body = await req.json();
+    const parsed = updateItemSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Invalid item data", details: parsed.error.flatten() },
+        { status: 400 }
+      );
+    }
 
-    if (adjustStock !== undefined && parseFloat(adjustStock) !== 0) {
-      const diff = parseFloat(adjustStock);
-      updatedStockQty += diff;
+    const data = parsed.data;
+    let updatedStockQty = existingItem.stockQty;
+    let createMovement: {
+      changeQty: number;
+      movementType: string;
+      notes: string;
+    } | null = null;
+
+    if (data.adjustStock !== undefined && data.adjustStock !== 0) {
+      const diff = data.adjustStock;
+      updatedStockQty = existingItem.stockQty + diff;
       createMovement = {
         changeQty: diff,
         movementType: diff > 0 ? "purchase" : "adjustment",
-        notes: adjustNotes || "Manual stock adjustment",
+        notes: data.adjustNotes || "Manual stock adjustment",
       };
     }
 
     const item = await prisma.item.update({
       where: { id },
       data: {
-        sku: sku !== undefined ? sku : existingItem.sku,
-        name: name !== undefined ? name : existingItem.name,
-        category: category !== undefined ? category : existingItem.category,
-        unit: unit !== undefined ? unit : existingItem.unit,
-        hsnCode: hsnCode !== undefined ? hsnCode : existingItem.hsnCode,
-        mrp: mrp != null ? parseFloat(mrp) || 0 : existingItem.mrp,
-        salePrice: salePrice != null ? parseFloat(salePrice) || 0 : existingItem.salePrice,
-        purchasePrice: purchasePrice != null ? parseFloat(purchasePrice) || 0 : existingItem.purchasePrice,
-        taxRate: taxRate != null ? parseFloat(taxRate) || 0 : existingItem.taxRate,
-        lowStockThreshold: lowStockThreshold != null ? parseFloat(lowStockThreshold) || 0 : existingItem.lowStockThreshold,
+        ...(data.sku !== undefined ? { sku: data.sku } : {}),
+        ...(data.name !== undefined ? { name: data.name } : {}),
+        ...(data.category !== undefined ? { category: data.category } : {}),
+        ...(data.unit !== undefined ? { unit: data.unit } : {}),
+        ...(data.hsnCode !== undefined ? { hsnCode: data.hsnCode } : {}),
+        ...(data.mrp !== undefined ? { mrp: data.mrp } : {}),
+        ...(data.salePrice !== undefined ? { salePrice: data.salePrice } : {}),
+        ...(data.purchasePrice !== undefined ? { purchasePrice: data.purchasePrice } : {}),
+        ...(data.taxRate !== undefined ? { taxRate: data.taxRate } : {}),
+        ...(data.lowStockThreshold !== undefined
+          ? { lowStockThreshold: data.lowStockThreshold }
+          : {}),
         stockQty: updatedStockQty,
-        ...(createMovement ? {
-          stockMovements: {
-            create: createMovement
-          }
-        } : {})
-      }
+        ...(createMovement ? { stockMovements: { create: createMovement } } : {}),
+      },
     });
 
     return NextResponse.json(item);
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || "Failed to update item" }, { status: 500 });
+  } catch (error) {
+    console.error("PUT /api/items/[id] error:", error);
+    return NextResponse.json({ error: "Failed to update item" }, { status: 500 });
   }
 }
 
-export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function DELETE(
+  _req: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
   try {
+    const ctx = await getActiveBusinessContext();
+    if (!ctx) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const { id } = await params;
+    const existingItem = await prisma.item.findFirst({
+      where: { id, businessProfileId: ctx.activeProfileId },
+      select: { id: true },
+    });
+
+    if (!existingItem) {
+      return NextResponse.json({ error: "Item not found" }, { status: 404 });
+    }
+
     await prisma.item.delete({ where: { id } });
     return NextResponse.json({ success: true });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || "Failed to delete item" }, { status: 500 });
+  } catch (error) {
+    console.error("DELETE /api/items/[id] error:", error);
+    return NextResponse.json({ error: "Failed to delete item" }, { status: 500 });
   }
 }

@@ -22,13 +22,6 @@ export function AddItemModal({
   const [error, setError] = useState("");
   const openScanner = useScannerStore(s => s.openScanner);
 
-  // Physical Barcode Scanner support for SKU
-  usePhysicalBarcodeScanner((barcode) => {
-    if (isOpen) {
-      setFormData(prev => ({ ...prev, sku: barcode }));
-    }
-  }, isOpen);
-
   const [formData, setFormData] = useState({
     name: "",
     sku: initialSku || "",
@@ -42,6 +35,13 @@ export function AddItemModal({
     stockQty: "0",
     lowStockThreshold: "10",
   });
+
+  // Physical Barcode Scanner support for SKU
+  usePhysicalBarcodeScanner((barcode) => {
+    if (isOpen) {
+      setFormData(prev => ({ ...prev, sku: barcode }));
+    }
+  }, isOpen);
 
   // When initialSku changes or modal opens, update sku
   useEffect(() => {

@@ -1,41 +1,34 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUser } from "@/lib/auth";
+import { getActiveBusinessContext } from "@/lib/auth";
 import { invoiceCreateSchema } from "@/lib/validators/invoice";
+import { computeInvoiceTotals } from "@/lib/invoice-tax";
 
-// GET - list all invoices with GST & Client details
-const round2 = (num: number) => Math.round((num + Number.EPSILON) * 100) / 100;
-
+// GET — list all invoices with GST & Client details
 export async function GET(request: NextRequest) {
   try {
-    const { searchParams } = new URL(request.url);
-    const clientId = searchParams.get("clientId");
-    const status = searchParams.get("status");
-
-    let businessProfileId = searchParams.get("businessProfileId");
-
-    const user = await getCurrentUser();
-    const activeProfileId = user?.businessProfiles[0]?.id || user?.businessMembers[0]?.businessProfileId;
-    if (!user || !activeProfileId) {
+    const ctx = await getActiveBusinessContext();
+    if (!ctx) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    if (!businessProfileId) {
-      businessProfileId = activeProfileId;
+    const { searchParams } = new URL(request.url);
+    const clientId = searchParams.get("clientId");
+    const status = searchParams.get("status");
+    const requestedProfileId = searchParams.get("businessProfileId");
+    const businessProfileId = requestedProfileId || ctx.activeProfileId;
+
+    if (!ctx.businessProfileIds.includes(businessProfileId)) {
+      return NextResponse.json(
+        { error: "Unauthorized access to another business profile" },
+        { status: 403 }
+      );
     }
 
-    // Force secure filtering to the logged-in user's business profile
-    if (businessProfileId !== activeProfileId) {
-       return NextResponse.json({ error: "Unauthorized access to another business profile" }, { status: 403 });
-    }
-
-    const where: any = { businessProfileId };
-    if (clientId) {
-      where.clientId = clientId;
-    }
-    if (status) {
-      where.status = status;
-    }
+    const where: Prisma.InvoiceWhereInput = { businessProfileId };
+    if (clientId) where.clientId = clientId;
+    if (status) where.status = status;
 
     const invoices = await prisma.invoice.findMany({
       where,
@@ -49,15 +42,20 @@ export async function GET(request: NextRequest) {
     });
 
     return NextResponse.json({ invoices });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Fetch invoices error:", error);
-    return NextResponse.json({ error: error.message || "Failed to fetch invoices" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to fetch invoices" }, { status: 500 });
   }
 }
 
-// POST — create new invoice with GST tax breakdown, Inventory auto-deduction, and Khatabook ledger update
+// POST — create new invoice with GST tax breakdown and tenant-scoped stock deduction
 export async function POST(request: NextRequest) {
   try {
+    const ctx = await getActiveBusinessContext();
+    if (!ctx) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const body = await request.json();
     const parsed = invoiceCreateSchema.safeParse(body);
 
@@ -68,8 +66,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    let {
-      businessProfileId,
+    const {
+      businessProfileId: requestedProfileId,
       clientId,
       templateId,
       invoiceNo: inputInvoiceNo,
@@ -86,106 +84,90 @@ export async function POST(request: NextRequest) {
       documentType = "INVOICE",
       lineItems,
       customFields = [],
-      paidAmount = 0,
+      paidAmount: rawPaidAmount = 0,
     } = parsed.data;
 
-    const user = await getCurrentUser();
-    const activeProfileId = user?.businessProfiles[0]?.id || user?.businessMembers[0]?.businessProfileId;
-    if (!user || !activeProfileId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const paidAmount = Math.max(0, Number.isFinite(rawPaidAmount) ? rawPaidAmount : 0);
+    const businessProfileId = requestedProfileId || ctx.activeProfileId;
+
+    if (!ctx.businessProfileIds.includes(businessProfileId)) {
+      return NextResponse.json(
+        { error: "Unauthorized access to another business profile" },
+        { status: 403 }
+      );
     }
 
-    if (!businessProfileId) {
-      businessProfileId = activeProfileId;
-    }
-
-    if (businessProfileId !== activeProfileId) {
-       return NextResponse.json({ error: "Unauthorized access to another business profile" }, { status: 403 });
-    }
-
-    const businessProfile = await prisma.businessProfile.findUnique({
-      where: { id: businessProfileId },
-    });
+    const [businessProfile, client] = await Promise.all([
+      prisma.businessProfile.findUnique({ where: { id: businessProfileId } }),
+      prisma.client.findFirst({ where: { id: clientId, businessProfileId } }),
+    ]);
 
     if (!businessProfile) {
       return NextResponse.json({ error: "Business profile not found" }, { status: 404 });
     }
 
-    const client = await prisma.client.findUnique({
-      where: { id: clientId },
-    });
-
     if (!client) {
       return NextResponse.json({ error: "Client/Party not found" }, { status: 404 });
     }
 
-    // Auto-generate GST invoice number if not provided
-    let finalInvoiceNo = inputInvoiceNo;
-    if (!finalInvoiceNo) {
-      const count = await prisma.invoice.count({
-        where: { businessProfileId },
+    // Verify all referenced inventory items belong to this business profile
+    const itemIds = lineItems
+      .map((item) => item.itemId)
+      .filter((id): id is string => Boolean(id));
+    if (itemIds.length > 0) {
+      const ownedItems = await prisma.item.findMany({
+        where: { id: { in: itemIds }, businessProfileId },
+        select: { id: true },
       });
-      const seq = (count + 1).toString().padStart(3, "0");
-      finalInvoiceNo = `INV-2026-${seq}`;
+      const ownedSet = new Set(ownedItems.map((i) => i.id));
+      const unauthorizedItem = itemIds.find((id) => !ownedSet.has(id));
+      if (unauthorizedItem) {
+        return NextResponse.json(
+          { error: "One or more line items reference an invalid inventory item." },
+          { status: 400 }
+        );
+      }
     }
 
-    // Determine GST Tax Logic: Intra-state (CGST + SGST) vs Inter-state (IGST)
-    const hasGst = !!businessProfile.gstin;
+    let finalInvoiceNo = inputInvoiceNo;
+    if (!finalInvoiceNo) {
+      const count = await prisma.invoice.count({ where: { businessProfileId } });
+      const seq = (count + 1).toString().padStart(3, "0");
+      finalInvoiceNo = `INV-${new Date().getFullYear()}-${seq}`;
+    }
+
+    const hasGst = Boolean(businessProfile.gstin);
     const supplierStateCode = businessProfile.stateCode || "27";
     const placeOfSupplyCode = placeOfSupply || client.stateCode || supplierStateCode;
-    const isIntraState = supplierStateCode === placeOfSupplyCode;
 
-    let totalTaxableAmount = 0;
-    let totalCgstAmount = 0;
-    let totalSgstAmount = 0;
-    let totalIgstAmount = 0;
-
-    const computedLineItems = lineItems.map((item: any) => {
-      const rate = parseFloat(item.rate) || 0;
-      const qty = parseFloat(item.qty) || 0;
-      const discountPercent = parseFloat(item.discountPercent) || 0;
-      const taxPercent = hasGst ? (parseFloat(item.taxPercent) || 0) : 0;
-
-      const baseAmount = rate * qty;
-      const discountAmount = baseAmount * (discountPercent / 100);
-      const taxableValue = round2(baseAmount - discountAmount);
-      totalTaxableAmount = round2(totalTaxableAmount + taxableValue);
-
-      const taxValue = round2(taxableValue * (taxPercent / 100));
-
-      let cgst = 0;
-      let sgst = 0;
-      let igst = 0;
-
-      if (isIntraState) {
-        cgst = round2(taxValue / 2);
-        sgst = round2(taxValue / 2);
-        totalCgstAmount = round2(totalCgstAmount + cgst);
-        totalSgstAmount = round2(totalSgstAmount + sgst);
-      } else {
-        igst = taxValue;
-        totalIgstAmount = round2(totalIgstAmount + igst);
-      }
-
-      return {
-        itemId: item.itemId || null,
-        description: item.description,
-        hsnCode: item.hsnCode || "8517",
-        qty,
-        unit: item.unit || "Pcs",
-        rate,
-        discountPercent,
-        taxPercent,
-        cgstAmount: cgst,
-        sgstAmount: sgst,
-        igstAmount: igst,
-        amount: taxableValue,
-      };
+    const {
+      computedLineItems,
+      totalTaxableAmount,
+      totalDiscountAmount,
+      totalCgstAmount,
+      totalSgstAmount,
+      totalIgstAmount,
+      grandTotal,
+    } = computeInvoiceTotals(lineItems, {
+      hasGst,
+      supplierStateCode,
+      placeOfSupplyCode,
     });
 
-    const grandTotal = round2(totalTaxableAmount + totalCgstAmount + totalSgstAmount + totalIgstAmount);
+    const resolvedStatus =
+      !status || status === "pending"
+        ? paidAmount >= grandTotal
+          ? "paid"
+          : paidAmount > 0
+          ? "partially_paid"
+          : "pending"
+        : status;
 
-    // Create Invoice with LineItems, CustomFields, Stock Deductions, and Khatabook Transaction in a Transaction
+    const parsedDueDate = dueDate ? new Date(dueDate) : null;
+    if (parsedDueDate && Number.isNaN(parsedDueDate.getTime())) {
+      return NextResponse.json({ error: "Invalid due date" }, { status: 400 });
+    }
+
     const invoice = await prisma.$transaction(async (tx) => {
       const createdInvoice = await tx.invoice.create({
         data: {
@@ -196,23 +178,22 @@ export async function POST(request: NextRequest) {
           documentType,
           billingType: billingType || "B2B",
           placeOfSupply: placeOfSupplyCode,
-          status: (!status || status === "pending") ? (paidAmount >= grandTotal ? "paid" : paidAmount > 0 ? "partially_paid" : "pending") : status,
+          status: resolvedStatus,
           taxableAmount: totalTaxableAmount,
+          discountAmount: totalDiscountAmount,
           cgstAmount: totalCgstAmount,
           sgstAmount: totalSgstAmount,
           igstAmount: totalIgstAmount,
           totalAmount: grandTotal,
-          paidAmount: paidAmount,
+          paidAmount,
           currency: currency || "INR",
-          dueDate: dueDate ? new Date(dueDate) : null,
+          dueDate: parsedDueDate,
           notes,
           terms: terms || "Payment due within 15 days of invoice date.",
           vehicleNo,
           ewayBillNo,
           transportMode: transportMode || "road",
-          lineItems: {
-            create: computedLineItems,
-          },
+          lineItems: { create: computedLineItems },
           customFields: {
             create: customFields.map((cf) => ({
               fieldKey: cf.fieldKey,
@@ -227,40 +208,33 @@ export async function POST(request: NextRequest) {
         },
       });
 
-      // 1. Deduct Stock for mapped items & record stock movements (ONLY FOR INVOICES)
+      // Deduct stock ONLY for INVOICE documents and strictly within businessProfileId
       if (documentType === "INVOICE") {
         for (const item of computedLineItems) {
           if (item.itemId) {
-            const currentItem = await tx.item.findUnique({ where: { id: item.itemId } });
-            if (currentItem) {
-              await tx.item.update({
-                where: { id: item.itemId },
-                data: {
-                  stockQty: currentItem.stockQty - item.qty,
-                  stockMovements: {
-                    create: {
-                      changeQty: -item.qty,
-                      movementType: "sale",
-                      referenceId: createdInvoice.id,
-                      notes: `Sale in Invoice #${finalInvoiceNo}`,
-                    }
-                  }
-                }
-              });
-            }
+            await tx.item.updateMany({
+              where: { id: item.itemId, businessProfileId },
+              data: { stockQty: { decrement: item.qty } },
+            });
+            await tx.stockMovement.create({
+              data: {
+                itemId: item.itemId,
+                changeQty: -item.qty,
+                movementType: "sale",
+                referenceId: createdInvoice.id,
+                notes: `Sale in Invoice #${finalInvoiceNo}`,
+              },
+            });
           }
         }
       }
 
-        // NOTE: We no longer create PartyTransaction entries for invoices here.
-        // Ledger balances are calculated dynamically from invoices and manual transactions.
-        
-        return createdInvoice;
+      return createdInvoice;
     });
 
     return NextResponse.json({ invoice }, { status: 201 });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Create invoice error:", error);
-    return NextResponse.json({ error: error.message || "Failed to create invoice" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to create invoice" }, { status: 500 });
   }
 }

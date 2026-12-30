@@ -37,7 +37,7 @@ const FEATURE_PRESETS = [
   "WhatsApp & Email Sharing",
   "GSTR-1 & 3B Export",
   "Inventory & Low-Stock Alerts",
-  "Party Ledger (Khatabook)",
+  "Party Ledger (IDC CRM)",
   "Custom Invoice Templates",
   "Priority Support",
 ];

@@ -1,16 +1,20 @@
 "use client";
 
-import { useEffect, useState, Suspense } from "react";
+import { useEffect, useSyncExternalStore, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Barcode from "react-barcode";
 
+const emptySubscribe = () => () => {};
+
 function PrintBarcodeContent() {
   const searchParams = useSearchParams();
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
 
   useEffect(() => {
-    setMounted(true);
-    // Give it a short delay to render the barcode before triggering print dialog
     const timer = setTimeout(() => {
       window.print();
     }, 500);
@@ -22,9 +26,10 @@ function PrintBarcodeContent() {
   const sku = searchParams.get("sku") || "";
   const name = searchParams.get("name") || "";
   const price = searchParams.get("price") || "";
-  const qty = parseInt(searchParams.get("qty") || "1", 10);
+  const rawQty = parseInt(searchParams.get("qty") || "1", 10);
+  const qty = Number.isFinite(rawQty) ? Math.min(200, Math.max(1, rawQty)) : 1;
 
-  const labels = Array.from({ length: Math.max(1, qty) });
+  const labels = Array.from({ length: qty });
 
   if (!sku) {
     return <div className="p-4 font-sans">No SKU provided for printing. Please go back.</div>;

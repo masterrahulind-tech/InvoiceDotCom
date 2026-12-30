@@ -25,6 +25,13 @@ export function BulkImportModal({
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const uploadedFile = e.target.files?.[0];
     if (!uploadedFile) return;
+
+    const MAX_FILE_BYTES = 5 * 1024 * 1024;
+    if (uploadedFile.size > MAX_FILE_BYTES) {
+      setErrors(["File exceeds maximum allowed size of 5MB."]);
+      return;
+    }
+
     setFile(uploadedFile);
     setErrors([]);
 
@@ -53,6 +60,10 @@ export function BulkImportModal({
   };
 
   const processParsedData = (data: any[]) => {
+    if (data.length > 500) {
+      setErrors(["Maximum 500 rows allowed per upload. Please split your file."]);
+      return;
+    }
     // Map human-readable headers to database schema keys
     const mappedData = data.map((row) => ({
       name: row["Name"] || row["Item Name"] || row["name"],

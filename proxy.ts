@@ -2,9 +2,19 @@ import { NextRequest, NextResponse } from "next/server";
 import { jwtVerify } from "jose";
 
 const AUTH_COOKIE_NAME = "invoicedotcom_session";
-const JWT_SECRET = new TextEncoder().encode(
-  process.env.JWT_SECRET || "dev_jwt_secret_replace_in_production"
-);
+
+function getJwtSecret(): Uint8Array | null {
+  const secret = process.env.JWT_SECRET;
+  if (
+    !secret ||
+    secret.length < 32 ||
+    secret.includes("replace_with") ||
+    secret.includes("dev_jwt_secret")
+  ) {
+    return null;
+  }
+  return new TextEncoder().encode(secret);
+}
 
 // Routes that require authentication
 const protectedPaths = [
@@ -15,7 +25,13 @@ const protectedPaths = [
   "/clients",
   "/expenses",
   "/settings",
-  "/reports"
+  "/reports",
+  "/admin",
+  "/commissions",
+  "/properties",
+  "/transactions",
+  "/onboarding",
+  "/print",
 ];
 
 // Routes that should redirect to dashboard if already authenticated
@@ -24,35 +40,32 @@ const authPaths = ["/login", "/signup"];
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const token = request.cookies.get(AUTH_COOKIE_NAME)?.value;
+  const secret = getJwtSecret();
 
   let isAuthenticated = false;
-  if (token) {
+  if (token && secret) {
     try {
-      await jwtVerify(token, JWT_SECRET);
+      await jwtVerify(token, secret);
       isAuthenticated = true;
     } catch {
-      // Invalid token — treat as unauthenticated
+      // Invalid or expired token — treat as unauthenticated
     }
   }
 
-  // Check if current path is a protected route
   const isProtectedRoute = protectedPaths.some(
     (path) => pathname === path || pathname.startsWith(path + "/")
   );
 
-  // Check if current path is an auth route (login/signup)
   const isAuthRoute = authPaths.some(
     (path) => pathname === path || pathname.startsWith(path + "/")
   );
 
-  // Redirect unauthenticated users from protected routes to login
   if (isProtectedRoute && !isAuthenticated) {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("redirect", pathname);
     return NextResponse.redirect(loginUrl);
   }
 
-  // Redirect authenticated users from auth routes to dashboard
   if (isAuthRoute && isAuthenticated) {
     return NextResponse.redirect(new URL("/dashboard", request.url));
   }
@@ -62,7 +75,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    // Match all paths except static files and API routes
     "/((?!api|_next/static|_next/image|favicon.ico|templates).*)",
   ],
 };

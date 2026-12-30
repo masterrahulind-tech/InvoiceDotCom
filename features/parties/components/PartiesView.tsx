@@ -145,7 +145,11 @@ export function PartiesView() {
         <div className="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[10px] font-bold uppercase tracking-wider text-emerald-200 mb-2.5">
-              <Users className="w-3 h-3 text-emerald-300" /> Khatabook CRM
+              <Users className="w-3 h-3 text-emerald-300" />
+              <span className="px-1.5 py-0.5 rounded bg-gradient-to-r from-[#6730e3] to-[#2563eb] text-white font-extrabold leading-none">
+                IDC
+              </span>
+              Ledger CRM
             </span>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
               Leads, Customers &amp; Parties
@@ -163,7 +167,7 @@ export function PartiesView() {
         </div>
       </section>
 
-      {/* Khatabook Summary Cards (Fixed Light Contrast) */}
+      {/* IDC Ledger Summary Cards (Fixed Light Contrast) */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="bg-gradient-to-br from-emerald-50 via-white to-white border border-emerald-200/80 p-5 rounded-2xl shadow-sm">
           <div className="flex items-center justify-between">
@@ -197,7 +201,7 @@ export function PartiesView() {
 
         <div className="bg-white border border-slate-200/80 p-5 rounded-2xl shadow-sm flex flex-col justify-between">
           <span className="text-xs font-extrabold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
-            <Scale className="w-4 h-4 text-indigo-600" /> Net Khatabook Position
+            <Scale className="w-4 h-4 text-indigo-600" /> Net Ledger Position
           </span>
           <div className="mt-2">
             <div

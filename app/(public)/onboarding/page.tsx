@@ -21,7 +21,6 @@ import {
   Receipt,
   User
 } from "lucide-react";
-import Link from "next/link";
 
 type Step = 1 | 2 | 3 | 4 | 5 | 6;
 
@@ -59,8 +58,8 @@ function OnboardingForm() {
       if (!res.ok) throw new Error("Failed to provision workspace");
       
       router.push("/dashboard");
-    } catch (e: any) {
-      setError(e.message);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Failed to provision workspace");
     } finally {
       setLoading(false);
     }
@@ -186,7 +185,7 @@ function OnboardingForm() {
         {step === 3 && (
           <div className="animate-in fade-in duration-500 mt-2 flex-grow-1">
             <h5 className="h3 mb-2 font-weight-bold text-dark">Business Category</h5>
-            <p className="text-muted mb-4" style={{ fontSize: '0.95rem' }}>We'll customize your dashboard based on your industry.</p>
+            <p className="text-muted mb-4" style={{ fontSize: '0.95rem' }}>We&apos;ll customize your dashboard based on your industry.</p>
             
             <div className="row g-2">
               {businessTypes.map(type => (
@@ -372,9 +371,9 @@ function OnboardingForm() {
               </div>
             </div>
             
-            <h2 className="font-weight-bold mb-3 text-dark" style={{ fontSize: '2.2rem', letterSpacing: '-0.5px' }}>You're all set!</h2>
+            <h2 className="font-weight-bold mb-3 text-dark" style={{ fontSize: '2.2rem', letterSpacing: '-0.5px' }}>You&apos;re all set!</h2>
             <p className="text-muted mb-5 px-4" style={{ fontSize: '1.1rem', lineHeight: '1.6' }}>
-              We are ready to provision your secure workspace for <span className="font-weight-bold text-dark px-1 py-1 rounded bg-light">{orgInfo.name}</span> on the <span className="font-weight-bold text-primary px-1 py-1 rounded bg-primary-light text-capitalize">{planId === 'free' ? 'Starter' : 'Professional'}</span> plan.
+              We are ready to provision your secure workspace for <span className="font-weight-bold text-dark px-1 py-1 rounded bg-light">{orgInfo.name}</span> on the <span className="font-weight-bold text-primary px-1 py-1 rounded bg-primary-light">Starter (Free)</span> plan{planId === 'pro' ? ' (upgrade to Professional after billing setup).' : '.'}
             </p>
             
             <button 
@@ -410,7 +409,7 @@ export default function OnboardingWizardPage() {
             <div className="hero-content-left text-white">
               <h1 className="text-white" style={{ fontSize: '3.5rem', fontWeight: 800, lineHeight: 1.2, marginBottom: '1.5rem' }}>Setup Your Workspace</h1>
               <p className="lead" style={{ opacity: 0.9, fontSize: '1.2rem', lineHeight: 1.6 }}>
-                Customize your experience to get the most out of InvoiceDotCom. Let's get your business profile ready.
+                Customize your experience to get the most out of InvoiceDotCom. Let&apos;s get your business profile ready.
               </p>
               <ul className="list-unstyled text-white mt-5">
                 <li className="mb-4 d-flex align-items-center gap-3 font-weight-bold" style={{ fontSize: '1.1rem' }}>

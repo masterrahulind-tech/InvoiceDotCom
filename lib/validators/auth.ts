@@ -22,7 +22,7 @@ export const otpVerifySchema = z.object({
   name: z.string().min(1, "Name is required").optional(),
 });
 
-export const passwordSchema = z.string().min(6, "Password must be at least 6 characters");
+export const passwordSchema = z.string().min(8, "Password must be at least 8 characters");
 
 export const loginSchema = z.object({
   identifier: identifierSchema,

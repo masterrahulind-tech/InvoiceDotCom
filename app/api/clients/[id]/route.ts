@@ -1,16 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSession } from "@/lib/auth";
+import { getActiveBusinessContext } from "@/lib/auth";
 import { clientSchema } from "@/lib/validators/client";
 
-// Helper: verify client ownership
-async function verifyClientOwnership(clientId: string, userId: string) {
-  const client = await prisma.client.findUnique({
-    where: { id: clientId },
-    include: { businessProfile: { select: { userId: true } } },
+async function verifyClientAccess(clientId: string, businessProfileIds: string[]) {
+  return prisma.client.findFirst({
+    where: {
+      id: clientId,
+      businessProfileId: { in: businessProfileIds },
+    },
   });
-  if (!client || client.businessProfile.userId !== userId) return null;
-  return client;
 }
 
 // GET — get a single client by ID
@@ -18,13 +17,13 @@ export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await getSession();
-  if (!session) {
+  const ctx = await getActiveBusinessContext();
+  if (!ctx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const { id } = await params;
-  const client = await verifyClientOwnership(id, session.userId);
+  const client = await verifyClientAccess(id, ctx.businessProfileIds);
   if (!client) {
     return NextResponse.json({ error: "Client not found" }, { status: 404 });
   }
@@ -37,13 +36,13 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await getSession();
-  if (!session) {
+  const ctx = await getActiveBusinessContext();
+  if (!ctx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const { id } = await params;
-  const existing = await verifyClientOwnership(id, session.userId);
+  const existing = await verifyClientAccess(id, ctx.businessProfileIds);
   if (!existing) {
     return NextResponse.json({ error: "Client not found" }, { status: 404 });
   }
@@ -84,13 +83,13 @@ export async function DELETE(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await getSession();
-  if (!session) {
+  const ctx = await getActiveBusinessContext();
+  if (!ctx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const { id } = await params;
-  const existing = await verifyClientOwnership(id, session.userId);
+  const existing = await verifyClientAccess(id, ctx.businessProfileIds);
   if (!existing) {
     return NextResponse.json({ error: "Client not found" }, { status: 404 });
   }
