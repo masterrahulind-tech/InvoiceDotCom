@@ -283,8 +283,12 @@ function SignupForm() {
           />
           <span>
             I agree to the{" "}
-            <Link href="#" style={{ color: "#6730e3", fontWeight: 700, textDecoration: "none" }}>
-              Terms &amp; Privacy Policy
+            <Link href="/terms" style={{ color: "#6730e3", fontWeight: 700, textDecoration: "none" }}>
+              Terms
+            </Link>{" "}
+            &amp;{" "}
+            <Link href="/privacy-policy" style={{ color: "#6730e3", fontWeight: 700, textDecoration: "none" }}>
+              Privacy Policy
             </Link>
           </span>
         </label>

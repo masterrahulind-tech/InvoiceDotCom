@@ -2,6 +2,10 @@ export const SITE_URL = (
   process.env.NEXT_PUBLIC_APP_URL || "https://idc.saveragraphics.com"
 ).replace(/\/$/, "");
 
+export const SITE_DOMAIN = "idc.saveragraphics.com";
+export const SITE_PARENT_URL = "https://saveragraphics.com";
+export const SITE_PARENT_NAME = "Savera Graphics";
+
 export const SITE_NAME = "InvoiceDotCom";
 export const SITE_SHORT_NAME = "IDC";
 export const SITE_FULL_NAME = "InvoiceDotCom (IDC)";
@@ -15,6 +19,7 @@ export const SITE_ALTERNATE_NAMES = [
   "IDC Billing",
   "IDC Business Suite",
   "InvoiceDotCom GST Billing",
+  "Savera Graphics IDC",
 ];
 
 export const SITE_DESCRIPTION =
@@ -43,11 +48,16 @@ export const SITE_KEYWORDS = [
   "UPI QR invoice",
   "small business accounting India",
   "billing app for SMEs",
+  "saveragraphics",
 ];
 
 export const SITE_CONTACT = {
-  email: "hello@invoicedotcom.in",
-  phone: "+91 98765 43210",
+  email: "idc@saveragraphics.com",
+  phone: "+91 72248 46206",
+  phoneHref: "tel:+917224846206",
+  whatsappHref: "https://wa.me/917224846206",
+  website: "https://idc.saveragraphics.com",
+  websiteLabel: "idc.saveragraphics.com",
   address: "Connaught Place, New Delhi 110001, India",
 };
 

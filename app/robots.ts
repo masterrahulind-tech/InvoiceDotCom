@@ -21,7 +21,21 @@ const PRIVATE_PATHS = [
   "/inv/",
 ];
 
-const PUBLIC_ALLOW = ["/", "/resources", "/resources/", "/login", "/signup", "/llms.txt", "/llms-full.txt"];
+const PUBLIC_ALLOW = [
+  "/",
+  "/about",
+  "/resources",
+  "/resources/",
+  "/privacy-policy",
+  "/terms",
+  "/security",
+  "/refund-policy",
+  "/login",
+  "/signup",
+  "/llms.txt",
+  "/llms-full.txt",
+  "/923ed9bf2e4b4892a8f92d1fe1ac1044.txt",
+];
 
 export default function robots(): MetadataRoute.Robots {
   return {

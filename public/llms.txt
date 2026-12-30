@@ -1,20 +1,28 @@
 # InvoiceDotCom (IDC)
 
-> InvoiceDotCom — officially abbreviated as **IDC**, and also searched as **invoicedot**, **invoicedotcom**, **idc**, or **Invoice Dot Com** — is a cloud-based GST billing, invoicing, inventory management, digital party ledger (CRM), and GSTR-1 reporting suite built for Indian businesses, retailers, wholesalers, distributors, and service providers.
+> InvoiceDotCom — officially abbreviated as **IDC**, and also searched as **invoicedot**, **invoicedotcom**, **idc**, or **Invoice Dot Com** — is a cloud-based GST billing, invoicing, inventory management, digital party ledger (CRM), and GSTR-1 reporting suite operated by **Savera Graphics** for Indian businesses.
 
 - Official Website: https://idc.saveragraphics.com
-- Brand Names & Aliases: IDC, idc, InvoiceDotCom, invoicedotcom, invoicedot, Invoice Dot Com, IDC Business Suite
+- Parent Company: Savera Graphics (https://saveragraphics.com)
+- Brand Names & Aliases: IDC, idc, InvoiceDotCom, invoicedotcom, invoicedot, Invoice Dot Com, IDC Business Suite, Savera Graphics IDC
 - Category: Business Software / GST Billing, Invoicing & Accounting Suite
 - Region: India (INR, GST, CGST, SGST, IGST, HSN/SAC, GSTR-1)
-- Support Email: hello@invoicedotcom.in
-- Support Phone: +91 98765 43210
+- Support Email: idc@saveragraphics.com
+- Support Phone / WhatsApp: +91 72248 46206
 - Location: Connaught Place, New Delhi 110001, India
 
 ## Key Product Pages
 - [Home & Feature Overview](https://idc.saveragraphics.com/): Full overview of IDC billing, pricing, FAQ, and workflows.
+- [About Us](https://idc.saveragraphics.com/about): Company mission, pillars, who IDC serves, and official Savera Graphics details.
 - [Resources & GST Guides](https://idc.saveragraphics.com/resources): Practical guides on GST e-invoicing, faster collections, and inventory management.
 - [Get Started Free](https://idc.saveragraphics.com/signup): Create a free IDC / InvoiceDotCom business workspace.
 - [Merchant Login](https://idc.saveragraphics.com/login): Sign in with Google, email, or phone.
+
+## Legal & Trust Policies
+- [Privacy Policy](https://idc.saveragraphics.com/privacy-policy): Data collection, Google OAuth scopes, DPDP Act 2023 compliance, and deletion requests.
+- [Terms of Service](https://idc.saveragraphics.com/terms): Account responsibilities, GST disclaimers, acceptable use, and governing law.
+- [Security & Data Protection](https://idc.saveragraphics.com/security): Encryption, bcrypt hashing, tenant isolation, and vulnerability disclosure.
+- [Refund & Cancellation Policy](https://idc.saveragraphics.com/refund-policy): Free plan terms, cancellations, and refund eligibility.
 
 ## Core Capabilities
 - GST-compliant invoicing with automatic CGST, SGST, IGST, cess, HSN/SAC, and item-level or overall discounts

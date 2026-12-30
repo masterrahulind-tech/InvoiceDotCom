@@ -388,7 +388,12 @@ function OnboardingForm() {
                 'Launch Workspace'
               )}
             </button>
-            <small className="text-muted d-block mt-4">By launching, you agree to our Terms of Service & Privacy Policy.</small>
+            <small className="text-muted d-block mt-4">
+              By launching, you agree to our{" "}
+              <a href="/terms" className="text-primary font-weight-bold">Terms of Service</a>{" "}
+              &amp;{" "}
+              <a href="/privacy-policy" className="text-primary font-weight-bold">Privacy Policy</a>.
+            </small>
           </div>
         )}
 

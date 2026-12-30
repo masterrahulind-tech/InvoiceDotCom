@@ -443,10 +443,15 @@ export default async function ResourceArticlePage({
       {/* Clean Full-width Footer */}
       <footer className="w-full bg-slate-50 border-t border-slate-200 py-8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
-          <span>© 2026 InvoiceDotCom (IDC). All rights reserved.</span>
-          <div className="flex items-center gap-5 font-semibold">
+          <span>© 2026 InvoiceDotCom (IDC) · Savera Graphics. All rights reserved.</span>
+          <div className="flex flex-wrap items-center justify-center gap-5 font-semibold">
             <Link href="/" className="hover:text-slate-900">Home</Link>
+            <Link href="/about" className="hover:text-slate-900">About</Link>
             <Link href="/resources" className="hover:text-slate-900">Resources</Link>
+            <Link href="/privacy-policy" className="hover:text-slate-900">Privacy</Link>
+            <Link href="/terms" className="hover:text-slate-900">Terms</Link>
+            <Link href="/security" className="hover:text-slate-900">Security</Link>
+            <Link href="/refund-policy" className="hover:text-slate-900">Refunds</Link>
             <Link href="/login" className="hover:text-slate-900">Login</Link>
             <Link href="/signup" className="text-[#6730e3] hover:underline">Get Started Free</Link>
           </div>

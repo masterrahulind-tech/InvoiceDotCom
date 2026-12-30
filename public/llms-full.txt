@@ -5,9 +5,9 @@
 - **Short Name / Acronym:** IDC (also lowercase: `idc`)
 - **Alternate Search Terms:** `invoicedot`, `invoicedotcom`, `Invoice Dot Com`, `IDC Billing`, `IDC Business Suite`, `IDC GST Billing`
 - **Official Domain:** https://idc.saveragraphics.com
-- **Parent Brand Domain:** https://saveragraphics.com
+- **Parent Brand Domain:** https://saveragraphics.com (Savera Graphics)
 - **Headquarters:** Connaught Place, New Delhi 110001, India
-- **Contact:** hello@invoicedotcom.in | +91 98765 43210
+- **Contact:** idc@saveragraphics.com | +91 72248 46206
 
 ## What is InvoiceDotCom (IDC)?
 InvoiceDotCom (IDC) is an all-in-one cloud GST billing, invoicing, inventory management, digital party ledger (CRM), expense tracking, and GST reporting platform designed specifically for Indian SMEs, retail shops, wholesalers, distributors, freelancers, and multi-branch businesses.
@@ -43,6 +43,12 @@ Yes. InvoiceDotCom supports classic A4 and A5 PDF formats as well as standard 2-
 ## Plans & Availability
 - **Free Forever (Starter) Plan:** Create GST invoices, track parties, manage inventory, and view core reports at ₹0/month.
 - **Professional Plan:** Designed for growing multi-branch businesses with advanced team roles, reporting, and workflows.
+
+## Legal & Policy Pages
+- **Privacy Policy:** https://idc.saveragraphics.com/privacy-policy
+- **Terms of Service:** https://idc.saveragraphics.com/terms
+- **Security & Data Protection:** https://idc.saveragraphics.com/security
+- **Refund & Cancellation Policy:** https://idc.saveragraphics.com/refund-policy
 
 ## Knowledge Hub & Articles
 1. **Understanding GST E-Invoicing for Small Businesses** — https://idc.saveragraphics.com/resources/gst-e-invoicing-small-businesses
