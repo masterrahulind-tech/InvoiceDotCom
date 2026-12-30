@@ -2,11 +2,31 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Calendar, Clock, Receipt, BookOpen } from "lucide-react";
 import { RESOURCE_ARTICLES } from "@/lib/resources/articles";
+import { JsonLd } from "@/components/JsonLd";
+import { SITE_FULL_NAME, SITE_URL } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Resources & GST Guides — InvoiceDotCom (IDC)",
+  title: "Resources & GST Guides",
   description:
-    "Practical guides on GST e-invoicing, faster invoice collections, and inventory management for Indian businesses.",
+    "Practical InvoiceDotCom (IDC) guides on GST e-invoicing, faster invoice collections, party ledgers, and inventory management for Indian businesses.",
+  alternates: {
+    canonical: "/resources",
+  },
+  openGraph: {
+    type: "website",
+    url: `${SITE_URL}/resources`,
+    title: `Resources & GST Guides | ${SITE_FULL_NAME}`,
+    description:
+      "Practical playbooks from IDC (InvoiceDotCom) on GST billing, e-invoicing, inventory sync, and faster payment cycles.",
+    images: [
+      {
+        url: "/opengraph-image",
+        width: 1200,
+        height: 630,
+        alt: `${SITE_FULL_NAME} Resources & GST Guides`,
+      },
+    ],
+  },
 };
 
 const TONE_BADGE = {
@@ -32,6 +52,21 @@ export default function ResourcesIndexPage() {
 
   return (
     <div className="min-h-screen w-full overflow-x-clip bg-white text-slate-900 flex flex-col font-sans">
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "CollectionPage",
+          name: `Resources & GST Guides | ${SITE_FULL_NAME}`,
+          url: `${SITE_URL}/resources`,
+          description:
+            "Guides and playbooks from InvoiceDotCom (IDC) on GST billing, invoicing, inventory management, and business cash flow.",
+          hasPart: RESOURCE_ARTICLES.map((a) => ({
+            "@type": "Article",
+            headline: a.title,
+            url: `${SITE_URL}/resources/${a.slug}`,
+          })),
+        }}
+      />
       {/* Full-width Sticky Header */}
       <header className="sticky top-0 z-40 w-full bg-white/95 backdrop-blur-md border-b border-slate-200">
         <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 h-16 flex items-center justify-between gap-3">

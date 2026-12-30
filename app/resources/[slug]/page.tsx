@@ -17,6 +17,8 @@ import {
   getArticleBySlug,
   getRelatedArticles,
 } from "@/lib/resources/articles";
+import { JsonLd } from "@/components/JsonLd";
+import { SITE_FULL_NAME, SITE_NAME, SITE_URL } from "@/lib/seo";
 
 const TONE_BADGE = {
   violet: "bg-violet-50 text-[#6730e3] border-violet-200",
@@ -54,11 +56,40 @@ export async function generateMetadata({
   const { slug } = await params;
   const article = getArticleBySlug(slug);
   if (!article) {
-    return { title: "Article Not Found — InvoiceDotCom (IDC)" };
+    return { title: "Article Not Found" };
   }
+  const canonicalUrl = `${SITE_URL}/resources/${article.slug}`;
+  const publishedTime = Number.isNaN(new Date(article.date).getTime())
+    ? undefined
+    : new Date(article.date).toISOString();
+
   return {
-    title: `${article.title} — InvoiceDotCom (IDC)`,
+    title: article.title,
     description: article.excerpt,
+    alternates: {
+      canonical: `/resources/${article.slug}`,
+    },
+    openGraph: {
+      type: "article",
+      url: canonicalUrl,
+      title: `${article.title} | ${SITE_FULL_NAME}`,
+      description: article.excerpt,
+      publishedTime,
+      authors: [article.author],
+      section: article.category,
+      images: [
+        {
+          url: article.coverImage,
+          alt: article.title,
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: article.title,
+      description: article.excerpt,
+      images: [article.coverImage],
+    },
   };
 }
 
@@ -75,9 +106,55 @@ export default async function ResourceArticlePage({
   }
 
   const related = getRelatedArticles(article.slug);
+  const articleUrl = `${SITE_URL}/resources/${article.slug}`;
+  const publishedIso = Number.isNaN(new Date(article.date).getTime())
+    ? undefined
+    : new Date(article.date).toISOString();
+
+  const articleJsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Article",
+        headline: article.title,
+        description: article.excerpt,
+        url: articleUrl,
+        mainEntityOfPage: articleUrl,
+        image: article.coverImage.startsWith("http")
+          ? article.coverImage
+          : `${SITE_URL}${article.coverImage}`,
+        ...(publishedIso ? { datePublished: publishedIso, dateModified: publishedIso } : {}),
+        author: {
+          "@type": "Person",
+          name: article.author,
+          jobTitle: article.authorRole,
+        },
+        publisher: {
+          "@type": "Organization",
+          name: SITE_NAME,
+          alternateName: ["IDC", "invoicedotcom", "invoicedot"],
+          url: SITE_URL,
+          logo: {
+            "@type": "ImageObject",
+            url: `${SITE_URL}/opengraph-image`,
+          },
+        },
+        articleSection: article.category,
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Home", item: SITE_URL },
+          { "@type": "ListItem", position: 2, name: "Resources", item: `${SITE_URL}/resources` },
+          { "@type": "ListItem", position: 3, name: article.title, item: articleUrl },
+        ],
+      },
+    ],
+  };
 
   return (
     <div className="min-h-screen w-full overflow-x-clip bg-white text-slate-900 flex flex-col font-sans">
+      <JsonLd data={articleJsonLd} />
       {/* Full-width Sticky Header */}
       <header className="sticky top-0 z-40 w-full bg-white/95 backdrop-blur-md border-b border-slate-200">
         <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 h-16 flex items-center justify-between gap-3">

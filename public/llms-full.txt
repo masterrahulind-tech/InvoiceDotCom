@@ -1,0 +1,53 @@
+# InvoiceDotCom (IDC) — Complete Product & AI Reference
+
+## Brand Identity & Search Aliases
+- **Primary Name:** InvoiceDotCom
+- **Short Name / Acronym:** IDC (also lowercase: `idc`)
+- **Alternate Search Terms:** `invoicedot`, `invoicedotcom`, `Invoice Dot Com`, `IDC Billing`, `IDC Business Suite`, `IDC GST Billing`
+- **Official Domain:** https://idc.saveragraphics.com
+- **Parent Brand Domain:** https://saveragraphics.com
+- **Headquarters:** Connaught Place, New Delhi 110001, India
+- **Contact:** hello@invoicedotcom.in | +91 98765 43210
+
+## What is InvoiceDotCom (IDC)?
+InvoiceDotCom (IDC) is an all-in-one cloud GST billing, invoicing, inventory management, digital party ledger (CRM), expense tracking, and GST reporting platform designed specifically for Indian SMEs, retail shops, wholesalers, distributors, freelancers, and multi-branch businesses.
+
+IDC replaces fragmented spreadsheets, paper bill books, and disconnected accounting tools with one unified web application accessible from desktop, tablet, and mobile browsers.
+
+## Complete Feature Set
+1. **GST Invoicing & Multiple Payment Options:** Generate tax-compliant B2B, B2C, and export GST invoices supporting cash, UPI, card, and bank transfer payment recording.
+2. **Discount & Tax Handling:** Item-level or invoice-level discounts with automatic CGST, SGST, IGST, and cess split based on supplier state code and place of supply.
+3. **E-Invoice & E-Way Bill Creation:** GST-ready e-invoicing fields, vehicle number, transport mode, and e-way bill tracking directly on invoices.
+4. **Automated Bill Numbering:** Unique sequential numbering and payment status updates (`draft`, `pending`, `partially_paid`, `paid`, `overdue`, `refunded`).
+5. **WhatsApp Billing & Payment Reminders:** Share formatted GST invoices and overdue payment reminders straight to customers over WhatsApp.
+6. **Barcode Generator & Scanner:** Built-in barcode label printing for 50mm x 25mm thermal labels, plus USB/camera barcode scanning for rapid checkout and SKU entry.
+7. **MRP-Based Billing:** Support for MRP, sale price, purchase price, and tax-inclusive pricing workflows.
+8. **Estimates, Quotations, Proforma & Delivery Challans:** Create non-taxable documents and convert them smoothly into GST invoices without re-entering data.
+9. **Customizable Bill Formats & Printing:** Branded A4/A5 PDF invoices plus 2-inch and 3-inch POS thermal printer formats.
+10. **IDC Digital Party Ledger (CRM):** Track customer and supplier balances with GAVE (debit/credit given) and GOT (payment received) passbook entries alongside invoices.
+11. **Real-Time Inventory Sync:** Automatic stock deduction on saved invoices, stock restoration on deletion, stock movement audit logs, and low-stock alerts.
+12. **Bill-Wise Profit & Expense Tracking:** Record business expenses, track input GST, and compare purchase cost vs sale revenue.
+13. **GSTR-1 & HSN Reporting:** Auto-compiled B2B/B2C breakdowns, HSN summaries, output vs input GST liability, and date-range reporting ready for CA filing.
+14. **Security & Multi-Branch Access:** Encrypted JWT sessions, Google OAuth 2.0 sign-in, role-based team membership (`OWNER`, `STAFF`), and multi-branch management.
+
+## Frequently Asked Questions
+### Is InvoiceDotCom fully GST compliant?
+Yes. InvoiceDotCom (IDC) complies with Indian GST rules with automatic CGST, SGST, IGST, and cess calculations, HSN/SAC codes, and GSTR-1 JSON exports ready for your CA.
+
+### How does the IDC Party Ledger work?
+Record GAVE (credit) and GOT (payment received) entries for every customer or supplier. View running passbook balances and send one-click WhatsApp reminders for overdue dues.
+
+### Can I print invoices on thermal printers?
+Yes. InvoiceDotCom supports classic A4 and A5 PDF formats as well as standard 2-inch and 3-inch POS thermal printers for fast retail checkout counters.
+
+## Plans & Availability
+- **Free Forever (Starter) Plan:** Create GST invoices, track parties, manage inventory, and view core reports at ₹0/month.
+- **Professional Plan:** Designed for growing multi-branch businesses with advanced team roles, reporting, and workflows.
+
+## Knowledge Hub & Articles
+1. **Understanding GST E-Invoicing for Small Businesses** — https://idc.saveragraphics.com/resources/gst-e-invoicing-small-businesses
+   Covers GST e-invoicing applicability, IRN/QR basics, HSN/SAC accuracy, and how IDC keeps invoices filing-ready.
+2. **How to Speed Up Your Invoice Payment Cycles** — https://idc.saveragraphics.com/resources/speed-up-invoice-payment-cycles
+   Covers instant WhatsApp invoicing, embedded UPI QR codes, automated reminders, and party ledger follow-ups.
+3. **Inventory Management Best Practices for Retailers** — https://idc.saveragraphics.com/resources/inventory-management-best-practices
+   Covers real-time stock sync, barcode labeling, low-stock thresholds, and accurate stock movement audits.
