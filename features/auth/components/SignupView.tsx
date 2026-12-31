@@ -19,8 +19,8 @@ import { AuthShell, GoogleAuthButton, AuthDivider } from "./AuthShell";
 
 function getPasswordStrength(pw: string) {
   let score = 0;
-  if (pw.length >= 6) score += 1;
-  if (pw.length >= 10) score += 1;
+  if (pw.length >= 8) score += 1;
+  if (pw.length >= 12) score += 1;
   if (/[A-Z]/.test(pw) && /[0-9]/.test(pw)) score += 1;
   if (/[^A-Za-z0-9]/.test(pw)) score += 1;
   const labels = ["", "Weak", "Fair", "Good", "Strong"];

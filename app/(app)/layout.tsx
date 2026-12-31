@@ -34,7 +34,8 @@ export default function AppLayout({
 }) {
   const pathname = usePathname();
   const [businessName, setBusinessName] = useState("Loading...");
-  const [gstin, setGstin] = useState("...");
+  const [gstin, setGstin] = useState("");
+  const [vertical, setVertical] = useState("other");
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -53,7 +54,8 @@ export default function AppLayout({
             const data = JSON.parse(text);
             if (data.profiles && data.profiles.length > 0) {
               setBusinessName(data.profiles[0].businessName || "My Business");
-              setGstin(data.profiles[0].gstin || "N/A");
+              setGstin(data.profiles[0].gstin || "");
+              setVertical(data.profiles[0].vertical || "other");
             }
           }
         }
@@ -71,15 +73,21 @@ export default function AppLayout({
     fetchHeaderData();
   }, []);
 
+  const isRealEstate = vertical === "realestate";
+
   const navItems = [
     { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-    { name: "Properties", href: "/properties", icon: Building2 },
-    { name: "Leads & Customers", href: "/parties", icon: Users },
+    ...(isRealEstate ? [{ name: "Properties", href: "/properties", icon: Building2 }] : []),
+    { name: isRealEstate ? "Leads & Customers" : "Parties & Ledger", href: "/parties", icon: Users },
     { name: "Inventory", href: "/inventory", icon: Package },
-    { name: "Transactions", href: "/transactions", icon: Wallet },
     { name: "Invoices", href: "/invoices", icon: Receipt },
     { name: "Expenses", href: "/expenses", icon: Wallet },
-    { name: "Commissions", href: "/commissions", icon: FilePieChart },
+    ...(isRealEstate
+      ? [
+          { name: "Transactions", href: "/transactions", icon: Wallet },
+          { name: "Commissions", href: "/commissions", icon: FilePieChart },
+        ]
+      : []),
     { name: "Reports", href: "/reports", icon: FilePieChart },
     { name: "Settings", href: "/settings", icon: Settings },
   ];

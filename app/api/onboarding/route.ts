@@ -5,12 +5,23 @@ import { getCurrentUser } from "@/lib/auth";
 
 const onboardingSchema = z.object({
   country: z.string().trim().min(2).max(80).default("India"),
-  entityType: z.enum(["individual", "registered"]).default("registered"),
+  entityType: z.string().trim().min(2).max(60).default("proprietorship"),
+  gstStatus: z
+    .enum(["registered", "unregistered", "composition"])
+    .optional()
+    .default("registered"),
   businessType: z.string().trim().min(1).max(60).default("retail"),
   orgInfo: z.object({
-    name: z.string().trim().min(2, "Business name is required").max(200),
+    name: z.string().trim().min(2, "Business name must be at least 2 characters").max(200),
     gstin: z.string().trim().max(20).optional().nullable(),
+    pan: z.string().trim().max(15).optional().nullable(),
+    stateCode: z.string().trim().max(5).optional().nullable(),
+    address: z.string().trim().max(500).optional().nullable(),
+    upiId: z.string().trim().max(120).optional().nullable(),
     currency: z.string().trim().min(3).max(5).default("INR"),
+    taxSystem: z.string().trim().min(2).max(30).optional().default("GST"),
+    timeZone: z.string().trim().min(2).max(60).optional().default("Asia/Kolkata"),
+    language: z.string().trim().min(2).max(40).optional().default("English"),
   }),
   // Paid plans must NOT be self-activated without verified payment
   planId: z.string().trim().optional().default("free"),
@@ -35,8 +46,22 @@ export async function POST(req: Request) {
       );
     }
 
-    const { country, entityType, businessType, orgInfo, planId } = parsed.data;
+    const { country, entityType, gstStatus, businessType, orgInfo, planId } = parsed.data;
     const requestedPaidPlan = planId === "pro";
+
+    const cleanGstin =
+      gstStatus !== "unregistered" && orgInfo.gstin
+        ? orgInfo.gstin.toUpperCase()
+        : null;
+    const cleanPan = orgInfo.pan ? orgInfo.pan.toUpperCase() : null;
+    const cleanUpi = orgInfo.upiId ? orgInfo.upiId.trim() : null;
+
+    if (cleanUpi && !/^[a-zA-Z0-9._-]{2,256}@[a-zA-Z]{2,64}$/.test(cleanUpi)) {
+      return NextResponse.json(
+        { error: "Please enter a valid UPI ID (for example: business@okaxis)." },
+        { status: 400 }
+      );
+    }
 
     // Always provision Free plan during self-serve onboarding until payment is verified
     let freePlan = await prisma.subscriptionPlan.findFirst({
@@ -53,35 +78,60 @@ export async function POST(req: Request) {
       });
     }
 
-    const businessProfile = await prisma.businessProfile.create({
-      data: {
-        userId: user.id,
-        businessName: orgInfo.name,
-        businessType: entityType,
-        vertical: businessType,
-        gstin: orgInfo.gstin ? orgInfo.gstin.toUpperCase() : null,
-        country,
-        currency: orgInfo.currency,
-        isVerified: false, // Must be verified via admin review or verified check
-        members: {
-          create: {
-            userId: user.id,
-            role: "OWNER",
+    const businessProfile = await prisma.$transaction(async (tx) => {
+      const created = await tx.businessProfile.create({
+        data: {
+          userId: user.id,
+          businessName: orgInfo.name,
+          businessType: entityType,
+          vertical: businessType,
+          gstin: cleanGstin,
+          pan: cleanPan,
+          stateCode: orgInfo.stateCode || "27",
+          address: orgInfo.address || null,
+          upiId: cleanUpi,
+          country,
+          currency: orgInfo.currency,
+          taxSystem: orgInfo.taxSystem,
+          timeZone: orgInfo.timeZone,
+          language: orgInfo.language,
+          isVerified: false,
+          members: {
+            create: {
+              userId: user.id,
+              role: "OWNER",
+              status: "ACTIVE",
+            },
+          },
+          branches: {
+            create: {
+              name: "Head Office",
+              isMain: true,
+              address: orgInfo.address || null,
+              gstin: cleanGstin,
+            },
+          },
+          subscription: {
+            create: {
+              planId: freePlan.id,
+              status: "active",
+            },
           },
         },
-        branches: {
-          create: {
-            name: "Head Office",
-            isMain: true,
+      });
+
+      if (cleanUpi) {
+        await tx.paymentMethod.create({
+          data: {
+            businessProfileId: created.id,
+            type: "UPI",
+            value: cleanUpi,
+            isDefault: true,
           },
-        },
-        subscription: {
-          create: {
-            planId: freePlan.id,
-            status: "active",
-          },
-        },
-      },
+        });
+      }
+
+      return created;
     });
 
     return NextResponse.json({
@@ -90,7 +140,7 @@ export async function POST(req: Request) {
       ...(requestedPaidPlan
         ? {
             planNotice:
-              "Workspace provisioned on the Free plan. Paid upgrade requires payment verification.",
+              "Workspace provisioned on the Starter (Free) plan. Paid upgrade requires billing setup.",
           }
         : {}),
     });

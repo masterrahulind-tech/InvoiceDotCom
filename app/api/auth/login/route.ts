@@ -52,6 +52,10 @@ export async function POST(request: NextRequest) {
           { phone: identifier },
         ],
       },
+      include: {
+        businessProfiles: { select: { id: true }, take: 1 },
+        businessMembers: { where: { status: "ACTIVE" }, select: { id: true }, take: 1 },
+      },
     });
 
     if (!user || !user.passwordHash) {
@@ -85,8 +89,12 @@ export async function POST(request: NextRequest) {
       ...buildAuthCookieOptions(rememberMe),
     });
 
+    const needsOnboarding =
+      user.businessProfiles.length === 0 && user.businessMembers.length === 0;
+
     return NextResponse.json({
       success: true,
+      needsOnboarding,
       user: { id: user.id, name: user.name },
     });
   } catch (error) {

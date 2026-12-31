@@ -1,0 +1,171 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { getActiveBusinessContext } from "@/lib/auth";
+
+export async function GET() {
+  try {
+    const ctx = await getActiveBusinessContext();
+    if (!ctx) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const businessProfileId = ctx.activeProfileId;
+
+    const [profile, invoices, parties, items, expenses, branchesCount] =
+      await Promise.all([
+        prisma.businessProfile.findUnique({
+          where: { id: businessProfileId },
+          select: {
+            id: true,
+            businessName: true,
+            businessType: true,
+            vertical: true,
+            gstin: true,
+            pan: true,
+            stateCode: true,
+            address: true,
+            country: true,
+            currency: true,
+            taxSystem: true,
+            upiId: true,
+            isVerified: true,
+            createdAt: true,
+            subscription: {
+              select: {
+                status: true,
+                plan: { select: { name: true } },
+              },
+            },
+          },
+        }),
+        prisma.invoice.findMany({
+          where: { businessProfileId },
+          select: {
+            id: true,
+            invoiceNo: true,
+            documentType: true,
+            status: true,
+            taxableAmount: true,
+            cgstAmount: true,
+            sgstAmount: true,
+            igstAmount: true,
+            totalAmount: true,
+            paidAmount: true,
+            dueDate: true,
+            createdAt: true,
+            client: { select: { id: true, name: true, phone: true } },
+          },
+          orderBy: { createdAt: "desc" },
+        }),
+        prisma.client.findMany({
+          where: { businessProfileId },
+          select: {
+            id: true,
+            name: true,
+            partyType: true,
+            openingBalance: true,
+            balanceType: true,
+          },
+        }),
+        prisma.item.findMany({
+          where: { businessProfileId },
+          select: {
+            id: true,
+            name: true,
+            sku: true,
+            unit: true,
+            stockQty: true,
+            lowStockThreshold: true,
+            purchasePrice: true,
+            salePrice: true,
+          },
+          orderBy: { stockQty: "asc" },
+        }),
+        prisma.expense.findMany({
+          where: { businessProfileId },
+          select: {
+            id: true,
+            category: true,
+            amount: true,
+            taxAmount: true,
+            vendorName: true,
+            date: true,
+          },
+          orderBy: { date: "desc" },
+        }),
+        prisma.branch.count({ where: { businessProfileId } }),
+      ]);
+
+    if (!profile) {
+      return NextResponse.json({ error: "Business profile not found" }, { status: 404 });
+    }
+
+    const billedInvoices = invoices.filter(
+      (i) => i.documentType === "INVOICE" && i.status !== "draft" && i.status !== "refunded"
+    );
+
+    const totalSales = billedInvoices.reduce((s, i) => s + i.totalAmount, 0);
+    const totalCollected = billedInvoices.reduce((s, i) => s + i.paidAmount, 0);
+    const totalReceivable = billedInvoices.reduce(
+      (s, i) => s + Math.max(0, i.totalAmount - i.paidAmount),
+      0
+    );
+    const totalOutputGst = billedInvoices.reduce(
+      (s, i) => s + i.cgstAmount + i.sgstAmount + i.igstAmount,
+      0
+    );
+
+    const totalExpenses = expenses.reduce((s, e) => s + e.amount, 0);
+    const totalInputGst = expenses.reduce((s, e) => s + e.taxAmount, 0);
+
+    const invoiceStatusCounts = {
+      draft: invoices.filter((i) => i.status === "draft").length,
+      pending: invoices.filter((i) => i.status === "pending").length,
+      partially_paid: invoices.filter((i) => i.status === "partially_paid").length,
+      paid: invoices.filter((i) => i.status === "paid").length,
+      overdue: invoices.filter((i) => i.status === "overdue").length,
+    };
+
+    const lowStockItems = items.filter((i) => i.stockQty <= i.lowStockThreshold);
+    const totalStockValue = items.reduce(
+      (s, i) => s + Math.max(0, i.stockQty) * i.purchasePrice,
+      0
+    );
+
+    return NextResponse.json({
+      profile: {
+        ...profile,
+        planName: profile.subscription?.plan?.name || "Free",
+        branchesCount,
+      },
+      stats: {
+        totalInvoices: billedInvoices.length,
+        totalDocuments: invoices.length,
+        totalSales,
+        totalCollected,
+        totalReceivable,
+        totalOutputGst,
+        totalExpenses,
+        totalInputGst,
+        netGstPayable: Math.max(0, totalOutputGst - totalInputGst),
+        estimatedProfit: totalSales - totalExpenses,
+        totalParties: parties.length,
+        customersCount: parties.filter((p) => p.partyType === "customer").length,
+        suppliersCount: parties.filter((p) => p.partyType === "supplier").length,
+        totalItems: items.length,
+        lowStockCount: lowStockItems.length,
+        totalStockValue,
+      },
+      invoiceStatusCounts,
+      recentInvoices: invoices.slice(0, 6),
+      lowStockItems: lowStockItems.slice(0, 5),
+      recentExpenses: expenses.slice(0, 5),
+    });
+  } catch (error) {
+    console.error("GET /api/dashboard error:", error);
+    return NextResponse.json(
+      { error: "Failed to load dashboard data" },
+      { status: 500 }
+    );
+  }
+}

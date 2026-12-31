@@ -65,7 +65,7 @@ function LoginForm() {
         return;
       }
 
-      router.push(redirect);
+      router.push(data.needsOnboarding ? "/onboarding" : redirect);
       router.refresh();
     } catch {
       setError("Network error. Please check your connection and try again.");
