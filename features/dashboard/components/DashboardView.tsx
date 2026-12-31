@@ -119,6 +119,17 @@ interface DashboardPayload {
     paid: number;
     overdue: number;
   };
+  restaurantStats?: {
+    totalTables: number;
+    occupiedTables: number;
+    activeKots: number;
+    dineInCount: number;
+    takeawayCount: number;
+    deliveryCount: number;
+    settledOrdersCount: number;
+    menuItemsCount: number;
+    outOfStockMenuItems: Array<{ id: string; name: string; price: number; foodType: string }>;
+  } | null;
   recentInvoices: Array<{
     id: string;
     invoiceNo: string;
@@ -226,7 +237,7 @@ export function DashboardView() {
     );
   }
 
-  const { profile, stats, invoiceStatusCounts, recentInvoices, lowStockItems, recentExpenses } = data;
+  const { profile, stats, invoiceStatusCounts, restaurantStats, recentInvoices, lowStockItems, recentExpenses } = data;
   const meta = VERTICAL_META[profile.vertical] || VERTICAL_META.other;
   const VerticalIcon = meta.icon;
   const currency = profile.currency || "INR";
@@ -236,14 +247,24 @@ export function DashboardView() {
   const isBrandNew =
     stats.totalDocuments === 0 && stats.totalParties === 0 && stats.totalItems === 0 && stats.totalExpenses === 0;
 
-  const quickActions = [
-    { label: "New Invoice", sub: "GST & UPI QR", icon: Receipt, href: "/invoices/new?clear=true", iconCls: "bg-violet-50 text-[#6730e3]", hoverBorder: "hover:border-violet-300" },
-    { label: "Add Party", sub: "Customer / Supplier", icon: Users, href: "/parties", iconCls: "bg-blue-50 text-blue-600", hoverBorder: "hover:border-blue-300" },
-    { label: "Add Item", sub: meta.itemLabel, icon: Package, href: "/inventory", iconCls: "bg-emerald-50 text-emerald-600", hoverBorder: "hover:border-emerald-300" },
-    { label: "Quotation", sub: "Send estimate", icon: FileText, href: "/invoices/new?type=QUOTATION", iconCls: "bg-indigo-50 text-indigo-600", hoverBorder: "hover:border-indigo-300" },
-    { label: "Add Expense", sub: "Track ITC", icon: CreditCard, href: "/expenses", iconCls: "bg-amber-50 text-amber-600", hoverBorder: "hover:border-amber-300" },
-    { label: "GST Reports", sub: "GSTR-1 & HSN", icon: FileSpreadsheet, href: "/reports/gst", iconCls: "bg-rose-50 text-rose-600", hoverBorder: "hover:border-rose-300" },
-  ];
+  const quickActions =
+    profile.vertical === "restaurant"
+      ? [
+          { label: "Open POS", sub: "Tables, KOT & Bill", icon: Receipt, href: "/restaurant/pos", iconCls: "bg-[#100f23] text-[#f3d893]", hoverBorder: "hover:border-[#c99b3b]" },
+          { label: "Kitchen Queue", sub: "Live KOT tickets", icon: LayoutGrid, href: "/restaurant/kds", iconCls: "bg-amber-50 text-amber-700", hoverBorder: "hover:border-amber-300" },
+          { label: "Menu & Import", sub: "Add or bulk upload", icon: Package, href: "/restaurant/menu", iconCls: "bg-emerald-50 text-emerald-700", hoverBorder: "hover:border-emerald-300" },
+          { label: "Growth & NFC", sub: "Loyalty + Reviews", icon: QrCode, href: "/restaurant/growth", iconCls: "bg-[#f3f0ff] text-[#4f28c9]", hoverBorder: "hover:border-[#4f28c9]/40" },
+          { label: "Reports", sub: "Profit & top dishes", icon: FileSpreadsheet, href: "/restaurant/reports", iconCls: "bg-blue-50 text-blue-700", hoverBorder: "hover:border-blue-300" },
+          { label: "Outlet & Staff", sub: "Info, FSSAI & roles", icon: Utensils, href: "/restaurant/outlet", iconCls: "bg-[#faf8f4] text-[#100f23]", hoverBorder: "hover:border-[#c99b3b]" },
+        ]
+      : [
+          { label: "New Invoice", sub: "GST & UPI QR", icon: Receipt, href: "/invoices/new?clear=true", iconCls: "bg-violet-50 text-[#6730e3]", hoverBorder: "hover:border-violet-300" },
+          { label: "Add Party", sub: "Customer / Supplier", icon: Users, href: "/parties", iconCls: "bg-blue-50 text-blue-600", hoverBorder: "hover:border-blue-300" },
+          { label: "Add Item", sub: meta.itemLabel, icon: Package, href: "/inventory", iconCls: "bg-emerald-50 text-emerald-600", hoverBorder: "hover:border-emerald-300" },
+          { label: "Quotation", sub: "Send estimate", icon: FileText, href: "/invoices/new?type=QUOTATION", iconCls: "bg-indigo-50 text-indigo-600", hoverBorder: "hover:border-indigo-300" },
+          { label: "Add Expense", sub: "Track ITC", icon: CreditCard, href: "/expenses", iconCls: "bg-amber-50 text-amber-600", hoverBorder: "hover:border-amber-300" },
+          { label: "GST Reports", sub: "GSTR-1 & HSN", icon: FileSpreadsheet, href: "/reports/gst", iconCls: "bg-rose-50 text-rose-600", hoverBorder: "hover:border-rose-300" },
+        ];
 
   const statusRows = [
     { label: "Paid", count: invoiceStatusCounts.paid, color: "bg-emerald-500", text: "text-emerald-700" },
@@ -295,30 +316,61 @@ export function DashboardView() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <Link
-              href="/invoices/new?clear=true"
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white text-slate-900 hover:bg-slate-100 text-xs sm:text-sm font-bold shadow-lg transition-all active:scale-[0.98]"
-            >
-              <Plus className="w-4 h-4 text-[#6730e3]" /> New Invoice
-            </Link>
-            <Link
-              href="/inventory"
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#7c3aed] to-[#0ea5e9] hover:opacity-95 text-white text-xs sm:text-sm font-bold shadow-lg transition-all active:scale-[0.98]"
-            >
-              <Package className="w-4 h-4" /> {meta.itemLabel}
-            </Link>
-            <Link
-              href="/parties"
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white text-xs sm:text-sm font-semibold transition-all"
-            >
-              <Users className="w-4 h-4" /> Parties
-            </Link>
-            <Link
-              href="/reports/gst"
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/15 border border-white/15 text-indigo-100 hover:text-white text-xs sm:text-sm font-semibold transition-all"
-            >
-              <BarChart3 className="w-4 h-4" /> Reports
-            </Link>
+            {profile.vertical === "restaurant" ? (
+              <>
+                <Link
+                  href="/restaurant/pos"
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white text-[#100f23] hover:bg-[#faf8f4] text-xs sm:text-sm font-bold shadow-lg transition-all active:scale-[0.98]"
+                >
+                  <Plus className="w-4 h-4 text-[#4f28c9]" /> Open POS
+                </Link>
+                <Link
+                  href="/restaurant/menu"
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#4f28c9] to-[#c99b3b] hover:opacity-95 text-white text-xs sm:text-sm font-bold shadow-lg transition-all active:scale-[0.98]"
+                >
+                  <Package className="w-4 h-4" /> Menu &amp; Import
+                </Link>
+                <Link
+                  href="/restaurant/kds"
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white text-xs sm:text-sm font-semibold transition-all"
+                >
+                  <LayoutGrid className="w-4 h-4" /> Kitchen
+                </Link>
+                <Link
+                  href="/restaurant/reports"
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/15 border border-white/15 text-indigo-100 hover:text-white text-xs sm:text-sm font-semibold transition-all"
+                >
+                  <BarChart3 className="w-4 h-4" /> Reports
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link
+                  href="/invoices/new?clear=true"
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white text-slate-900 hover:bg-slate-100 text-xs sm:text-sm font-bold shadow-lg transition-all active:scale-[0.98]"
+                >
+                  <Plus className="w-4 h-4 text-[#6730e3]" /> New Invoice
+                </Link>
+                <Link
+                  href="/inventory"
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#7c3aed] to-[#0ea5e9] hover:opacity-95 text-white text-xs sm:text-sm font-bold shadow-lg transition-all active:scale-[0.98]"
+                >
+                  <Package className="w-4 h-4" /> {meta.itemLabel}
+                </Link>
+                <Link
+                  href="/parties"
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white text-xs sm:text-sm font-semibold transition-all"
+                >
+                  <Users className="w-4 h-4" /> Parties
+                </Link>
+                <Link
+                  href="/reports/gst"
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/15 border border-white/15 text-indigo-100 hover:text-white text-xs sm:text-sm font-semibold transition-all"
+                >
+                  <BarChart3 className="w-4 h-4" /> Reports
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </section>
@@ -339,24 +391,49 @@ export function DashboardView() {
               </p>
             </div>
             <div className="flex flex-wrap gap-2 shrink-0">
-              <Link
-                href="/inventory"
-                className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:border-indigo-300 text-xs font-bold text-slate-700"
-              >
-                1. Add {meta.itemLabel}
-              </Link>
-              <Link
-                href="/parties"
-                className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:border-indigo-300 text-xs font-bold text-slate-700"
-              >
-                2. Add Party
-              </Link>
-              <Link
-                href="/invoices/new?clear=true"
-                className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#6730e3] to-[#2563eb] text-white text-xs font-bold shadow-md"
-              >
-                3. Create Invoice →
-              </Link>
+              {profile.vertical === "restaurant" ? (
+                <>
+                  <Link
+                    href="/restaurant/menu?import=1"
+                    className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:border-[#c99b3b] text-xs font-bold text-slate-700"
+                  >
+                    1. Add / Import Menu
+                  </Link>
+                  <Link
+                    href="/restaurant/outlet"
+                    className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:border-[#c99b3b] text-xs font-bold text-slate-700"
+                  >
+                    2. Outlet &amp; Printer
+                  </Link>
+                  <Link
+                    href="/restaurant/pos"
+                    className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#161332] to-[#4f28c9] text-[#f3d893] text-xs font-bold shadow-md"
+                  >
+                    3. Open POS →
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <Link
+                    href="/inventory"
+                    className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:border-indigo-300 text-xs font-bold text-slate-700"
+                  >
+                    1. Add {meta.itemLabel}
+                  </Link>
+                  <Link
+                    href="/parties"
+                    className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:border-indigo-300 text-xs font-bold text-slate-700"
+                  >
+                    2. Add Party
+                  </Link>
+                  <Link
+                    href="/invoices/new?clear=true"
+                    className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#6730e3] to-[#2563eb] text-white text-xs font-bold shadow-md"
+                  >
+                    3. Create Invoice →
+                  </Link>
+                </>
+              )}
             </div>
           </div>
         </section>
@@ -500,10 +577,10 @@ export function DashboardView() {
             Quick Actions
           </h2>
           <Link
-            href="/invoices/new?clear=true"
+            href={profile.vertical === "restaurant" ? "/restaurant/pos" : "/invoices/new?clear=true"}
             className="text-xs font-bold text-[#6730e3] hover:underline inline-flex items-center gap-1"
           >
-            Create Document <ArrowRight className="w-3 h-3" />
+            {profile.vertical === "restaurant" ? "Open POS" : "Create Document"} <ArrowRight className="w-3 h-3" />
           </Link>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
@@ -533,10 +610,14 @@ export function DashboardView() {
 
       {/* ═══════ Live Operational Widgets ═══════ */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        {/* Recent Invoices */}
+        {/* Recent Invoices / Settled Bills */}
         <DashCard
-          title="Recent Invoices"
-          subtitle={`Latest bills created for ${profile.businessName}`}
+          title={profile.vertical === "restaurant" ? "Recent Settled Bills" : "Recent Invoices"}
+          subtitle={
+            profile.vertical === "restaurant"
+              ? `Latest POS bills for ${profile.businessName}`
+              : `Latest bills created for ${profile.businessName}`
+          }
           titleIcon={<Receipt className="w-4 h-4 text-[#6730e3]" />}
           actionHref="/invoices"
           actionLabel="View All"
@@ -549,10 +630,10 @@ export function DashboardView() {
               <p className="text-sm font-bold text-slate-800">No invoices yet</p>
               <p className="text-xs text-slate-500">Create your first GST invoice to see real-time totals here.</p>
               <Link
-                href="/invoices/new?clear=true"
+                href={profile.vertical === "restaurant" ? "/restaurant/pos" : "/invoices/new?clear=true"}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#6730e3] to-[#2563eb] text-white text-xs font-bold"
               >
-                <Plus className="w-3.5 h-3.5" /> Create Invoice
+                <Plus className="w-3.5 h-3.5" /> {profile.vertical === "restaurant" ? "Open POS" : "Create Invoice"}
               </Link>
             </div>
           ) : (
@@ -591,75 +672,203 @@ export function DashboardView() {
           )}
         </DashCard>
 
-        {/* Invoice Status Breakdown */}
-        <DashCard
-          title="Invoice Status Breakdown"
-          subtitle="Live distribution across all documents"
-          titleIcon={<BarChart3 className="w-4 h-4 text-blue-600" />}
-          actionHref="/reports/gst"
-          actionLabel="GST Report"
-        >
-          <div className="space-y-3.5 py-1">
-            {statusRows.map((s) => {
-              const pct = stats.totalDocuments > 0 ? Math.round((s.count / totalStatusCount) * 100) : 0;
-              return (
-                <div key={s.label} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-slate-600">{s.label}</span>
-                    <span className={`font-bold tabular-nums ${s.text}`}>
-                      {s.count} <span className="text-slate-400 font-medium">({pct}%)</span>
+        {/* Invoice Status Breakdown (or Live POS Order Breakdown for Restaurants) */}
+        {profile.vertical === "restaurant" && restaurantStats ? (
+          <DashCard
+            title="Live POS Order Breakdown"
+            subtitle="Running tables, KOT queue & order channels"
+            titleIcon={<BarChart3 className="w-4 h-4 text-[#c99b3b]" />}
+            actionHref="/restaurant/pos"
+            actionLabel="Open POS"
+          >
+            <div className="space-y-3 py-1">
+              {[
+                {
+                  label: "Running Tables",
+                  count: restaurantStats.occupiedTables,
+                  max: Math.max(1, restaurantStats.totalTables),
+                  color: "bg-[#4f28c9]",
+                  text: "text-[#4f28c9]",
+                  suffix: ` / ${restaurantStats.totalTables}`,
+                },
+                {
+                  label: "Active KOTs in Kitchen",
+                  count: restaurantStats.activeKots,
+                  max: Math.max(1, restaurantStats.activeKots + restaurantStats.settledOrdersCount),
+                  color: "bg-amber-500",
+                  text: "text-amber-700",
+                  suffix: "",
+                },
+                {
+                  label: "Dine-In Orders",
+                  count: restaurantStats.dineInCount,
+                  max: Math.max(
+                    1,
+                    restaurantStats.dineInCount +
+                      restaurantStats.takeawayCount +
+                      restaurantStats.deliveryCount
+                  ),
+                  color: "bg-[#100f23]",
+                  text: "text-[#100f23]",
+                  suffix: "",
+                },
+                {
+                  label: "Takeaway Orders",
+                  count: restaurantStats.takeawayCount,
+                  max: Math.max(
+                    1,
+                    restaurantStats.dineInCount +
+                      restaurantStats.takeawayCount +
+                      restaurantStats.deliveryCount
+                  ),
+                  color: "bg-sky-500",
+                  text: "text-sky-700",
+                  suffix: "",
+                },
+                {
+                  label: "Delivery Orders",
+                  count: restaurantStats.deliveryCount,
+                  max: Math.max(
+                    1,
+                    restaurantStats.dineInCount +
+                      restaurantStats.takeawayCount +
+                      restaurantStats.deliveryCount
+                  ),
+                  color: "bg-emerald-500",
+                  text: "text-emerald-700",
+                  suffix: "",
+                },
+              ].map((row) => {
+                const pct = Math.min(100, Math.round((row.count / row.max) * 100));
+                return (
+                  <div key={row.label} className="space-y-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-slate-600">{row.label}</span>
+                      <span className={`font-bold tabular-nums ${row.text}`}>
+                        {row.count}
+                        <span className="text-slate-400 font-medium">{row.suffix}</span>
+                      </span>
+                    </div>
+                    <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+                      <div className={`h-full rounded-full ${row.color}`} style={{ width: `${pct}%` }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </DashCard>
+        ) : (
+          <DashCard
+            title="Invoice Status Breakdown"
+            subtitle="Live distribution across all documents"
+            titleIcon={<BarChart3 className="w-4 h-4 text-blue-600" />}
+            actionHref="/reports/gst"
+            actionLabel="GST Report"
+          >
+            <div className="space-y-3.5 py-1">
+              {statusRows.map((s) => {
+                const pct = stats.totalDocuments > 0 ? Math.round((s.count / totalStatusCount) * 100) : 0;
+                return (
+                  <div key={s.label} className="space-y-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-slate-600">{s.label}</span>
+                      <span className={`font-bold tabular-nums ${s.text}`}>
+                        {s.count} <span className="text-slate-400 font-medium">({pct}%)</span>
+                      </span>
+                    </div>
+                    <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+                      <div className={`h-full rounded-full ${s.color}`} style={{ width: `${pct}%` }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </DashCard>
+        )}
+
+        {/* Low Stock Alerts (or Sold-Out Menu Items for Restaurants) */}
+        {profile.vertical === "restaurant" && restaurantStats ? (
+          <DashCard
+            title="Sold-Out Menu Alerts"
+            subtitle="Dishes currently marked Out of Stock in POS"
+            titleIcon={<AlertTriangle className="w-4 h-4 text-amber-500" />}
+            actionHref="/restaurant/menu"
+            actionLabel="Manage Menu"
+          >
+            {restaurantStats.outOfStockMenuItems.length === 0 ? (
+              <div className="py-8 text-center space-y-2">
+                <CheckCircle2 className="w-7 h-7 text-emerald-500 mx-auto" />
+                <p className="text-xs font-semibold text-slate-600">
+                  {restaurantStats.menuItemsCount === 0
+                    ? "No menu dishes added yet. Add or import dishes to start billing."
+                    : `All ${restaurantStats.menuItemsCount} dishes are live & available in POS.`}
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {restaurantStats.outOfStockMenuItems.map((dish) => (
+                  <div
+                    key={dish.id}
+                    className="flex items-center justify-between gap-3 px-3.5 py-3 rounded-xl bg-amber-50/60 border border-amber-200/70 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-bold text-slate-900 truncate">{dish.name}</div>
+                      <div className="text-[11px] text-slate-500">₹{dish.price.toFixed(0)} · {dish.foodType}</div>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-full bg-white border border-rose-200 text-rose-600 font-bold shrink-0">
+                      Sold Out
                     </span>
                   </div>
-                  <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
-                    <div className={`h-full rounded-full ${s.color}`} style={{ width: `${pct}%` }} />
+                ))}
+              </div>
+            )}
+          </DashCard>
+        ) : (
+          <DashCard
+            title={`Low Stock ${meta.itemLabel}`}
+            subtitle="Items at or below reorder threshold"
+            titleIcon={<AlertTriangle className="w-4 h-4 text-amber-500" />}
+            actionHref="/inventory"
+            actionLabel="Open Inventory"
+          >
+            {lowStockItems.length === 0 ? (
+              <div className="py-8 text-center space-y-2">
+                <CheckCircle2 className="w-7 h-7 text-emerald-500 mx-auto" />
+                <p className="text-xs font-semibold text-slate-600">
+                  {stats.totalItems === 0
+                    ? `No ${meta.itemLabel.toLowerCase()} added yet.`
+                    : "All items are comfortably above threshold."}
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {lowStockItems.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex items-center justify-between gap-3 px-3.5 py-3 rounded-xl bg-amber-50/60 border border-amber-200/70 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-bold text-slate-900 truncate">{item.name}</div>
+                      <div className="text-[11px] text-slate-500">SKU: {item.sku || "—"}</div>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-full bg-white border border-amber-300 text-amber-700 font-bold tabular-nums shrink-0">
+                      {item.stockQty} {item.unit} left
+                    </span>
                   </div>
-                </div>
-              );
-            })}
-          </div>
-        </DashCard>
-
-        {/* Low Stock Alerts */}
-        <DashCard
-          title={`Low Stock ${meta.itemLabel}`}
-          subtitle="Items at or below reorder threshold"
-          titleIcon={<AlertTriangle className="w-4 h-4 text-amber-500" />}
-          actionHref="/inventory"
-          actionLabel="Open Inventory"
-        >
-          {lowStockItems.length === 0 ? (
-            <div className="py-8 text-center space-y-2">
-              <CheckCircle2 className="w-7 h-7 text-emerald-500 mx-auto" />
-              <p className="text-xs font-semibold text-slate-600">
-                {stats.totalItems === 0
-                  ? `No ${meta.itemLabel.toLowerCase()} added yet.`
-                  : "All items are comfortably above threshold."}
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-2.5">
-              {lowStockItems.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex items-center justify-between gap-3 px-3.5 py-3 rounded-xl bg-amber-50/60 border border-amber-200/70 text-xs"
-                >
-                  <div className="min-w-0">
-                    <div className="font-bold text-slate-900 truncate">{item.name}</div>
-                    <div className="text-[11px] text-slate-500">SKU: {item.sku || "—"}</div>
-                  </div>
-                  <span className="px-2.5 py-1 rounded-full bg-white border border-amber-300 text-amber-700 font-bold tabular-nums shrink-0">
-                    {item.stockQty} {item.unit} left
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </DashCard>
+                ))}
+              </div>
+            )}
+          </DashCard>
+        )}
 
         {/* Recent Expenses */}
         <DashCard
-          title="Recent Expenses"
-          subtitle="Latest recorded outflows and vendor bills"
+          title={profile.vertical === "restaurant" ? "Recent Kitchen Expenses" : "Recent Expenses"}
+          subtitle={
+            profile.vertical === "restaurant"
+              ? "Groceries, gas, packaging, salary & vendor bills"
+              : "Latest recorded outflows and vendor bills"
+          }
           titleIcon={<CreditCard className="w-4 h-4 text-rose-600" />}
           actionHref="/expenses"
           actionLabel="View Expenses"

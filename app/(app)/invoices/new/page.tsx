@@ -126,6 +126,10 @@ function InvoiceBuilderForm() {
         setItems(iData.items || []);
         
         const bProfile = profileData.profiles?.[0] || null;
+        if (bProfile?.vertical === "restaurant" && searchParams.get("b2b") !== "1") {
+          router.replace("/restaurant/pos");
+          return;
+        }
         setBusinessProfile(bProfile);
         
         if (!bProfile?.gstin) {
@@ -494,21 +498,23 @@ function InvoiceBuilderForm() {
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <label className="text-[11px] uppercase tracking-wider font-bold text-slate-500">Transaction Type</label>
-              <div className="relative flex gap-2">
-                {(["RENT", "BUY", "SELL"] as const).map(type => (
-                  <button
-                    key={type}
-                    type="button"
-                    onClick={() => setTransactionType(type)}
-                    className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition-all ${transactionType === type ? 'bg-indigo-600 text-white shadow-md shadow-indigo-200' : 'bg-slate-50 text-slate-500 border border-slate-200 hover:bg-slate-100 hover:text-slate-700'}`}
-                  >
-                    {type}
-                  </button>
-                ))}
+            {businessProfile?.vertical === "realestate" && (
+              <div className="space-y-1.5">
+                <label className="text-[11px] uppercase tracking-wider font-bold text-slate-500">Transaction Type</label>
+                <div className="relative flex gap-2">
+                  {(["RENT", "BUY", "SELL"] as const).map(type => (
+                    <button
+                      key={type}
+                      type="button"
+                      onClick={() => setTransactionType(type)}
+                      className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition-all ${transactionType === type ? 'bg-indigo-600 text-white shadow-md shadow-indigo-200' : 'bg-slate-50 text-slate-500 border border-slate-200 hover:bg-slate-100 hover:text-slate-700'}`}
+                    >
+                      {type}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
 
             <div className="space-y-1.5">
               <label className="text-[11px] uppercase tracking-wider font-bold text-slate-500">Invoice Number</label>
@@ -550,20 +556,24 @@ function InvoiceBuilderForm() {
                 <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mt-0.5">Press Tab to navigate cells</p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => openScanner(handleBarcodeScan)}
-              className="px-4 py-2 rounded-xl text-xs font-bold bg-white text-slate-700 hover:text-indigo-600 hover:bg-indigo-50 border border-slate-200 shadow-sm transition-all flex items-center gap-2 group"
-            >
-              <Camera className="w-4 h-4 text-slate-400 group-hover:text-indigo-600 transition-colors" /> Scan Barcode
-            </button>
+            {businessProfile?.vertical !== "restaurant" && (
+              <button
+                type="button"
+                onClick={() => openScanner(handleBarcodeScan)}
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-white text-slate-700 hover:text-indigo-600 hover:bg-indigo-50 border border-slate-200 shadow-sm transition-all flex items-center gap-2 group"
+              >
+                <Camera className="w-4 h-4 text-slate-400 group-hover:text-indigo-600 transition-colors" /> Scan Barcode
+              </button>
+            )}
           </div>
 
           <div className="overflow-x-auto pb-4">
             <table className="w-full text-left border-collapse min-w-[700px]">
               <thead>
                 <tr className="border-b border-slate-100 bg-slate-50/50">
-                  <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider w-[35%]">Description / Property Ref</th>
+                  <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider w-[35%]">
+                    {businessProfile?.vertical === "realestate" ? "Description / Property Ref" : "Item / Description"}
+                  </th>
                   <th className="px-3 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider w-[12%]">HSN/SAC</th>
                   <th className="px-3 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider w-[12%]">Qty</th>
                   <th className="px-3 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider w-[15%]">Rate</th>

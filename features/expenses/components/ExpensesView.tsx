@@ -31,6 +31,8 @@ export function ExpensesView() {
   });
   const [loading, setLoading] = useState(true);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [vertical, setVertical] = useState("other");
+  const isRestaurant = vertical === "restaurant";
 
   const [newExpense, setNewExpense] = useState({
     category: "Rent",
@@ -62,13 +64,24 @@ export function ExpensesView() {
     let active = true;
     async function init() {
       try {
-        const res = await fetch("/api/expenses");
-        const data = await res.json();
+        const [expRes, dashRes] = await Promise.all([
+          fetch("/api/expenses"),
+          fetch("/api/dashboard"),
+        ]);
+        const data = await expRes.json();
         if (!active) return;
         setExpenses(data.expenses || []);
         setSummary(
           data.summary || { totalExpensesCount: 0, totalExpense: 0, totalInputGst: 0 }
         );
+        if (dashRes.ok) {
+          const d = await dashRes.json();
+          const v = d?.profile?.vertical || "other";
+          setVertical(v);
+          if (v === "restaurant") {
+            setNewExpense((prev) => ({ ...prev, category: "Groceries & Veg", paymentMode: "upi" }));
+          }
+        }
       } catch (e) {
         console.error(e);
       } finally {
@@ -133,37 +146,69 @@ export function ExpensesView() {
 
   return (
     <div className="space-y-6">
-      {/* Hero Banner */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0f1117] via-[#171b2d] to-[#1e1b4b] p-6 sm:p-7 text-white shadow-xl border border-white/10">
-        <div className="pointer-events-none absolute -top-20 -right-20 w-72 h-72 rounded-full bg-violet-500/25 blur-3xl" />
-        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[10px] font-bold uppercase tracking-wider text-violet-200 mb-2.5">
-              <Wallet className="w-3 h-3 text-violet-300" /> Expense &amp; ITC Tracking
+      {/* Compact Royal Header (Restaurants) / Executive Banner (Others) */}
+      {isRestaurant ? (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#e6e0d4]">
+          <div className="flex items-center gap-3">
+            <span className="w-10 h-10 rounded-2xl bg-[#100f23] text-[#f3d893] flex items-center justify-center shadow-sm">
+              <Wallet className="w-5 h-5" />
             </span>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-              Business Expenses &amp; Input GST
-            </h1>
-            <p className="text-sm text-slate-300/90 mt-1">
-              Log overheads, rent, utilities, and claim Input Tax Credit on vendor bills.
-            </p>
+            <div>
+              <h1 className="font-heading text-xl font-extrabold text-[#100f23] leading-tight">
+                Kitchen &amp; Outlet Expenses
+              </h1>
+              <p className="text-[11px] font-semibold text-[#7a7468]">
+                Log groceries, gas, packaging, staff salary &amp; daily vendor bills
+              </p>
+            </div>
           </div>
-          <div className="flex flex-wrap gap-2.5">
+          <div className="flex flex-wrap gap-2">
             <button
               onClick={exportCsv}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs sm:text-sm font-semibold cursor-pointer"
+              className="h-9 px-3.5 rounded-xl bg-white border border-[#dfd9cb] hover:border-[#c99b3b] text-[#100f23] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <Download className="w-4 h-4" /> Export CSV
+              <Download className="w-3.5 h-3.5 text-[#c99b3b]" /> Export CSV
             </button>
             <button
               onClick={() => setShowAddModal(true)}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white text-slate-900 hover:bg-slate-100 text-xs sm:text-sm font-bold shadow-lg transition-all active:scale-[0.98] cursor-pointer"
+              className="h-9 px-4 rounded-xl bg-gradient-to-r from-[#161332] to-[#4f28c9] text-[#f3d893] text-xs font-extrabold inline-flex items-center gap-1.5 shadow-md cursor-pointer"
             >
-              <Plus className="w-4 h-4 text-[#6730e3]" /> Record Expense
+              <Plus className="w-3.5 h-3.5" /> Add Expense
             </button>
           </div>
         </div>
-      </section>
+      ) : (
+        <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0f1117] via-[#171b2d] to-[#1e1b4b] p-6 sm:p-7 text-white shadow-xl border border-white/10">
+          <div className="pointer-events-none absolute -top-20 -right-20 w-72 h-72 rounded-full bg-violet-500/25 blur-3xl" />
+          <div className="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[10px] font-bold uppercase tracking-wider text-violet-200 mb-2.5">
+                <Wallet className="w-3 h-3 text-violet-300" /> Expense &amp; ITC Tracking
+              </span>
+              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+                Business Expenses &amp; Input GST
+              </h1>
+              <p className="text-sm text-slate-300/90 mt-1">
+                Log overheads, rent, utilities, and claim Input Tax Credit on vendor bills.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2.5">
+              <button
+                onClick={exportCsv}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs sm:text-sm font-semibold cursor-pointer"
+              >
+                <Download className="w-4 h-4" /> Export CSV
+              </button>
+              <button
+                onClick={() => setShowAddModal(true)}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white text-slate-900 hover:bg-slate-100 text-xs sm:text-sm font-bold shadow-lg transition-all active:scale-[0.98] cursor-pointer"
+              >
+                <Plus className="w-4 h-4 text-[#6730e3]" /> Record Expense
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -305,14 +350,31 @@ export function ExpensesView() {
                     onChange={(e) => setNewExpense({ ...newExpense, category: e.target.value })}
                     className="w-full h-10 bg-slate-50/70 border border-slate-200 rounded-xl px-3 text-sm text-slate-900 focus:outline-none focus:border-indigo-500"
                   >
-                    <option value="Rent">Rent &amp; Real Estate</option>
-                    <option value="Utility">Electricity &amp; Utility</option>
-                    <option value="Salary">Salary &amp; Staff</option>
-                    <option value="Transport">Transport &amp; Logistics</option>
-                    <option value="Office">Office Supplies</option>
-                    <option value="Maintenance">Repair &amp; Maintenance</option>
-                    <option value="Purchase">Vendor Purchase</option>
-                    <option value="Other">Other</option>
+                    {isRestaurant ? (
+                      <>
+                        <option value="Groceries & Veg">Groceries &amp; Vegetables</option>
+                        <option value="Dairy & Bakery">Dairy, Milk &amp; Bakery</option>
+                        <option value="Meat & Poultry">Meat, Chicken &amp; Seafood</option>
+                        <option value="Gas & Cylinder">LPG Gas &amp; Fuel</option>
+                        <option value="Packaging">Takeaway Boxes &amp; Packaging</option>
+                        <option value="Staff Salary">Staff Salary &amp; Wages</option>
+                        <option value="Rent">Outlet Rent</option>
+                        <option value="Electricity & Water">Electricity &amp; Water</option>
+                        <option value="Kitchen Maintenance">Kitchen Repair &amp; Cleaning</option>
+                        <option value="Other">Other</option>
+                      </>
+                    ) : (
+                      <>
+                        <option value="Rent">Rent &amp; Real Estate</option>
+                        <option value="Utility">Electricity &amp; Utility</option>
+                        <option value="Salary">Salary &amp; Staff</option>
+                        <option value="Transport">Transport &amp; Logistics</option>
+                        <option value="Office">Office Supplies</option>
+                        <option value="Maintenance">Repair &amp; Maintenance</option>
+                        <option value="Purchase">Vendor Purchase</option>
+                        <option value="Other">Other</option>
+                      </>
+                    )}
                   </select>
                 </div>
                 <div>
@@ -334,7 +396,7 @@ export function ExpensesView() {
                   <label className="block text-slate-700 mb-1.5 font-bold">Vendor Name</label>
                   <input
                     type="text"
-                    placeholder="e.g. Airtel Broadband"
+                    placeholder={isRestaurant ? "e.g. Fresh Mandi, Gas Agency" : "e.g. Airtel Broadband"}
                     value={newExpense.vendorName}
                     onChange={(e) => setNewExpense({ ...newExpense, vendorName: e.target.value })}
                     className="w-full h-10 bg-slate-50/70 border border-slate-200 rounded-xl px-3.5 text-sm text-slate-900 focus:outline-none focus:border-indigo-500"

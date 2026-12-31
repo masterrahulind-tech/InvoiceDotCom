@@ -19,6 +19,7 @@ const PRIVATE_PATHS = [
   "/print",
   "/forgot-password",
   "/inv/",
+  "/tap/",
 ];
 
 const PUBLIC_ALLOW = [

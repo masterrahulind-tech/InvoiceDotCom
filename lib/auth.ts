@@ -92,6 +92,7 @@ export async function getCurrentUser() {
         include: {
           paymentMethods: true,
         },
+        orderBy: { createdAt: "asc" },
       },
       businessMembers: {
         where: { status: "ACTIVE" },
@@ -103,6 +104,7 @@ export async function getCurrentUser() {
           },
           branch: true,
         },
+        orderBy: { createdAt: "asc" },
       },
     },
   });
@@ -131,7 +133,15 @@ export async function getActiveBusinessContext() {
     businessProfileIds: Array.from(businessProfileIds),
     activeMember,
     ownedProfile,
+    activeRole: ownedProfile?.id === activeProfileId ? "OWNER" : (activeMember?.role ?? "STAFF"),
   };
+}
+
+export function hasActiveRole(
+  ctx: { activeRole: string },
+  allowedRoles: string[]
+): boolean {
+  return allowedRoles.includes(ctx.activeRole);
 }
 
 export async function requireRole(

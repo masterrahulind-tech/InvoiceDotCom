@@ -132,6 +132,68 @@ export async function GET() {
       0
     );
 
+    let restaurantStats: {
+      totalTables: number;
+      occupiedTables: number;
+      activeKots: number;
+      dineInCount: number;
+      takeawayCount: number;
+      deliveryCount: number;
+      settledOrdersCount: number;
+      menuItemsCount: number;
+      outOfStockMenuItems: Array<{ id: string; name: string; price: number; foodType: string }>;
+    } | null = null;
+
+    if (profile.vertical === "restaurant") {
+      const [
+        totalTables,
+        occupiedTables,
+        activeKots,
+        ordersByType,
+        settledOrdersCount,
+        menuItemsCount,
+        outOfStockMenuItems,
+      ] = await Promise.all([
+        prisma.restaurantTable.count({ where: { businessProfileId } }),
+        prisma.restaurantTable.count({
+          where: { businessProfileId, status: { in: ["OCCUPIED", "BILL_PRINTED"] } },
+        }),
+        prisma.kitchenTicket.count({
+          where: { businessProfileId, status: { in: ["NEW", "PREPARING", "READY"] } },
+        }),
+        prisma.restaurantOrder.groupBy({
+          by: ["orderType"],
+          where: { businessProfileId, status: { not: "CANCELLED" } },
+          _count: { _all: true },
+        }),
+        prisma.restaurantOrder.count({
+          where: { businessProfileId, status: "SETTLED" },
+        }),
+        prisma.menuItem.count({ where: { businessProfileId } }),
+        prisma.menuItem.findMany({
+          where: { businessProfileId, inStock: false },
+          select: { id: true, name: true, price: true, foodType: true },
+          take: 6,
+          orderBy: { updatedAt: "desc" },
+        }),
+      ]);
+
+      const typeCount = (t: string) =>
+        ordersByType.find((o) => o.orderType === t)?._count._all ?? 0;
+
+      restaurantStats = {
+        totalTables,
+        occupiedTables,
+        activeKots,
+        dineInCount: typeCount("DINE_IN"),
+        takeawayCount: typeCount("TAKEAWAY"),
+        deliveryCount: typeCount("DELIVERY"),
+        settledOrdersCount,
+        menuItemsCount,
+        outOfStockMenuItems,
+      };
+    }
+
     return NextResponse.json({
       profile: {
         ...profile,
@@ -157,6 +219,7 @@ export async function GET() {
         totalStockValue,
       },
       invoiceStatusCounts,
+      restaurantStats,
       recentInvoices: invoices.slice(0, 6),
       lowStockItems: lowStockItems.slice(0, 5),
       recentExpenses: expenses.slice(0, 5),

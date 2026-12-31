@@ -17,6 +17,8 @@ import {
   Receipt,
   ChevronRight,
   Zap,
+  Bell,
+  UtensilsCrossed,
 } from "lucide-react";
 import { AdminLogoutButton } from "./AdminLogoutButton";
 import { AdminToastProvider } from "./AdminToast";
@@ -51,6 +53,16 @@ const ROUTE_META: Record<string, { title: string; subtitle: string; breadcrumb: 
     subtitle: "Configure pricing tiers, billing cycles, and plan entitlements",
     breadcrumb: "Subscriptions",
   },
+  "/admin/pos-sales": {
+    title: "POS Sales & Outlets",
+    subtitle: "Full platform control over restaurant POS revenue, subscriptions & live orders",
+    breadcrumb: "POS Sales",
+  },
+  "/admin/notifications": {
+    title: "Notifications & Updates",
+    subtitle: "Broadcast POS feature updates, alerts, and offers to tenants",
+    breadcrumb: "Notifications",
+  },
 };
 
 export function AdminShell({ adminUser, counts, children }: AdminShellProps) {
@@ -66,6 +78,10 @@ export function AdminShell({ adminUser, counts, children }: AdminShellProps) {
       ? ROUTE_META["/admin/tenants"]
       : pathname.startsWith("/admin/plans")
       ? ROUTE_META["/admin/plans"]
+      : pathname.startsWith("/admin/pos-sales")
+      ? ROUTE_META["/admin/pos-sales"]
+      : pathname.startsWith("/admin/notifications")
+      ? ROUTE_META["/admin/notifications"]
       : ROUTE_META["/admin"]);
 
   const initials = (adminUser.name || "SA")
@@ -118,6 +134,16 @@ export function AdminShell({ adminUser, counts, children }: AdminShellProps) {
           icon: CreditCard,
           badge: counts.plans > 0 ? `${counts.plans}` : undefined,
           badgeTone: "indigo",
+        },
+        {
+          name: "POS Sales",
+          href: "/admin/pos-sales",
+          icon: UtensilsCrossed,
+        },
+        {
+          name: "Notifications",
+          href: "/admin/notifications",
+          icon: Bell,
         },
       ],
     },

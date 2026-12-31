@@ -13,7 +13,7 @@ export async function GET() {
   const profiles = await prisma.businessProfile.findMany({
     where: { userId: session.userId },
     include: { paymentMethods: true },
-    orderBy: { createdAt: "desc" },
+    orderBy: { createdAt: "asc" },
   });
 
   return NextResponse.json({ profiles });

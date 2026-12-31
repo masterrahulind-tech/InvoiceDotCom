@@ -32,6 +32,7 @@ const protectedPaths = [
   "/transactions",
   "/onboarding",
   "/print",
+  "/restaurant",
 ];
 
 // Routes that should redirect to dashboard if already authenticated
