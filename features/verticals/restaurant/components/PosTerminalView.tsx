@@ -96,10 +96,15 @@ interface ActiveOrder {
   table?: { id: string; label: string } | null;
   items: Array<{
     id: string;
+    menuItemId?: string | null;
     nameSnapshot: string;
+    foodType?: string;
     qty: number;
     unitPrice: number;
     taxRate: number;
+    station?: string;
+    note?: string | null;
+    kotBatchNo: number | null;
   }>;
 }
 
@@ -206,6 +211,8 @@ function PosContent() {
   const searchParams = useSearchParams();
   const initialTableId = searchParams.get("tableId") || "";
   const containerRef = useRef<HTMLDivElement>(null);
+  const skipNextSyncRef = useRef(false);
+  const [tableSyncStatus, setTableSyncStatus] = useState<"idle" | "saving" | "saved">("idle");
 
   // Server data
   const [categories, setCategories] = useState<MenuCategory[]>([]);
@@ -412,16 +419,86 @@ function PosContent() {
     [activeTab.orderType, activeTab.tableId, activeOrders]
   );
 
-  // Tab live totals for left rail
+  // Items already fired to kitchen (kotBatchNo !== null); kotBatchNo === null live in activeTab.cart
+  const sentItems = useMemo(
+    () => activeOrderForTable?.items.filter((i) => i.kotBatchNo !== null) || [],
+    [activeOrderForTable]
+  );
+
+  // Debounced auto-persist of pending table items (kotBatchNo: null) to Neon DB per tableId
+  const activeTableIdForSync = activeTab.orderType === "DINE_IN" ? activeTab.tableId : "";
+  const activeCartForSync = activeTab.cart;
+  const activeCustNameForSync = activeTab.customerName;
+  const activeCustPhoneForSync = activeTab.customerPhone;
+  const hasExistingTableOrder = Boolean(activeOrderForTable);
+
+  useEffect(() => {
+    if (!activeTableIdForSync) return;
+    if (skipNextSyncRef.current) {
+      skipNextSyncRef.current = false;
+      return;
+    }
+    if (!hasExistingTableOrder && activeCartForSync.length === 0) return;
+
+    const timer = window.setTimeout(async () => {
+      setTableSyncStatus("saving");
+      try {
+        const res = await fetch("/api/restaurant/orders/table", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            tableId: activeTableIdForSync,
+            customerName: activeCustNameForSync || null,
+            customerPhone: activeCustPhoneForSync || null,
+            items: activeCartForSync,
+          }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const syncedOrder: ActiveOrder | null = data.order || null;
+          setActiveOrders((prev) => {
+            const without = prev.filter((o) => o.tableId !== activeTableIdForSync);
+            return syncedOrder ? [syncedOrder, ...without] : without;
+          });
+          setTables((prev) =>
+            prev.map((t) =>
+              t.id === activeTableIdForSync
+                ? {
+                    ...t,
+                    status: syncedOrder ? "OCCUPIED" : "FREE",
+                    activeOrderId: syncedOrder?.id || null,
+                  }
+                : t
+            )
+          );
+          setTableSyncStatus("saved");
+        }
+      } catch {
+        setTableSyncStatus("idle");
+      }
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [
+    activeTableIdForSync,
+    activeCartForSync,
+    activeCustNameForSync,
+    activeCustPhoneForSync,
+    hasExistingTableOrder,
+  ]);
+
+  // Tab live totals for left rail (avoid double-counting kotBatchNo === null items already in tab.cart)
   const getTabTotal = useCallback(
     (tab: DraftOrderTab) => {
       const running =
         tab.orderType === "DINE_IN" && tab.tableId
           ? activeOrders.find((o) => o.tableId === tab.tableId)
           : null;
+      const runningSentTotal = (running?.items || [])
+        .filter((i) => i.kotBatchNo !== null)
+        .reduce((s, i) => s + i.qty * i.unitPrice * (1 + i.taxRate / 100), 0);
       const cartSub = tab.cart.reduce((s, c) => s + c.qty * c.unitPrice, 0);
       const cartTax = tab.cart.reduce((s, c) => s + c.qty * c.unitPrice * (c.taxRate / 100), 0);
-      return Math.max(0, (running?.grandTotal || 0) + cartSub + cartTax);
+      return Math.max(0, runningSentTotal + cartSub + cartTax);
     },
     [activeOrders]
   );
@@ -432,8 +509,10 @@ function PosContent() {
     (s, c) => s + c.qty * c.unitPrice * (c.taxRate / 100),
     0
   );
-  const combinedSubtotal = (activeOrderForTable?.subtotal || 0) + cartSubtotal;
-  const combinedTax = (activeOrderForTable?.taxAmount || 0) + cartTax;
+  const sentSubtotal = sentItems.reduce((s, i) => s + i.qty * i.unitPrice, 0);
+  const sentTax = sentItems.reduce((s, i) => s + i.qty * i.unitPrice * (i.taxRate / 100), 0);
+  const combinedSubtotal = sentSubtotal + cartSubtotal;
+  const combinedTax = sentTax + cartTax;
   const discNum = Math.max(0, Number(activeTab.manualDiscount) || 0);
 
   const appliedCoupon = useMemo(() => {
@@ -560,18 +639,74 @@ function PosContent() {
     });
   };
 
-  const openTableInPos = (tblId: string) => {
-    const existingTab = tabs.find((t) => t.orderType === "DINE_IN" && t.tableId === tblId);
-    if (existingTab) {
-      setActiveTabId(existingTab.tabId);
-    } else {
-      patchTab(activeTab.tabId, (prev) => ({
-        ...prev,
-        orderType: "DINE_IN",
-        tableId: tblId,
-      }));
+  const openTableInPos = useCallback(
+    (tblId: string) => {
+      const existingOrder = activeOrders.find((o) => o.tableId === tblId);
+      const pendingCart: CartItem[] = (existingOrder?.items || [])
+        .filter((i) => i.kotBatchNo === null)
+        .map((i) => ({
+          menuItemId: i.menuItemId || i.id,
+          name: i.nameSnapshot,
+          foodType: (i.foodType as "VEG" | "NON_VEG" | "EGG") || "VEG",
+          qty: i.qty,
+          unitPrice: i.unitPrice,
+          taxRate: i.taxRate,
+          station: i.station || "KITCHEN",
+          note: i.note || "",
+        }));
+
+      const existingTab = tabs.find((t) => t.orderType === "DINE_IN" && t.tableId === tblId);
+      if (existingTab) {
+        if (pendingCart.length > 0 && existingTab.cart.length === 0) {
+          skipNextSyncRef.current = true;
+          patchTab(existingTab.tabId, (prev) => ({
+            ...prev,
+            cart: pendingCart,
+            customerName: prev.customerName || existingOrder?.customerName || "",
+            customerPhone: prev.customerPhone || existingOrder?.customerPhone || "",
+          }));
+        }
+        setActiveTabId(existingTab.tabId);
+      } else {
+        skipNextSyncRef.current = true;
+        patchTab(activeTab.tabId, (prev) => ({
+          ...prev,
+          orderType: "DINE_IN",
+          tableId: tblId,
+          cart: pendingCart,
+          customerName: existingOrder?.customerName || "",
+          customerPhone: existingOrder?.customerPhone || "",
+        }));
+      }
+      setTableSyncStatus(existingOrder ? "saved" : "idle");
+      setViewMode("ORDER");
+    },
+    [activeOrders, activeTab.tabId, patchTab, tabs]
+  );
+
+  const handleTransferTable = async (toTableId: string) => {
+    if (!activeOrderForTable || !toTableId) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/restaurant/orders/table", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId: activeOrderForTable.id, toTableId }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Could not move table");
+      }
+      skipNextSyncRef.current = true;
+      patchTab(activeTab.tabId, (prev) => ({ ...prev, tableId: toTableId }));
+      await loadAll();
+      const targetLabel = tables.find((t) => t.id === toTableId)?.label || "new table";
+      notify(`Order moved to ${targetLabel}`);
+    } catch (e) {
+      notify(e instanceof Error ? e.message : "Table move failed");
+    } finally {
+      setBusy(false);
     }
-    setViewMode("ORDER");
   };
 
   const handleQuickAddItem = async (e: React.FormEvent) => {
@@ -667,10 +802,26 @@ function PosContent() {
     setBusy(true);
     try {
       if (activeOrderForTable) {
+        // Ensure latest pending cart is synced to DB first, then convert pending rows to KOT
+        if (activeTab.orderType === "DINE_IN" && activeTab.tableId) {
+          await fetch("/api/restaurant/orders/table", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              tableId: activeTab.tableId,
+              customerName: activeTab.customerName || null,
+              customerPhone: activeTab.customerPhone || null,
+              items: activeTab.cart,
+            }),
+          });
+        }
         const res = await fetch(`/api/restaurant/orders/${activeOrderForTable.id}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "kot", items: activeTab.cart }),
+          body: JSON.stringify({
+            action: "kot",
+            items: activeTab.orderType === "DINE_IN" && activeTab.tableId ? [] : activeTab.cart,
+          }),
         });
         if (!res.ok) throw new Error("Failed to send KOT");
         notify(`KOT sent for ${activeOrderForTable.orderNo}`);
@@ -691,6 +842,7 @@ function PosContent() {
         const data = await res.json();
         notify(`Order ${data.order.orderNo} sent to Kitchen!`);
       }
+      skipNextSyncRef.current = true;
       patchTab(activeTab.tabId, (p) => ({ ...p, cart: [] }));
       await loadAll();
     } catch (e) {
@@ -705,12 +857,12 @@ function PosContent() {
     setBusy(true);
     try {
       const snapshotItems = [
-        ...(activeOrderForTable?.items.map((i) => ({
+        ...sentItems.map((i) => ({
           name: i.nameSnapshot,
           qty: i.qty,
           unitPrice: i.unitPrice,
           taxRate: i.taxRate,
-        })) || []),
+        })),
         ...activeTab.cart.map((c) => ({
           name: c.name,
           qty: c.qty,
@@ -737,6 +889,17 @@ function PosContent() {
         if (!createRes.ok) throw new Error("Could not create bill");
         const created = await createRes.json();
         targetOrderId = created.order.id;
+      } else if (activeTab.orderType === "DINE_IN" && activeTab.tableId) {
+        await fetch("/api/restaurant/orders/table", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            tableId: activeTab.tableId,
+            customerName: activeTab.customerName || null,
+            customerPhone: activeTab.customerPhone || null,
+            items: activeTab.cart,
+          }),
+        });
       } else if (activeTab.cart.length > 0) {
         await fetch(`/api/restaurant/orders/${targetOrderId}`, {
           method: "POST",
@@ -1016,6 +1179,39 @@ function PosContent() {
             </button>
 
             <div className="hidden lg:block w-10 h-px bg-[#e6e0d4] my-0.5" />
+
+            {/* Live Running Tables from Global DB */}
+            {activeOrders
+              .filter((o) => o.tableId)
+              .map((ord) => {
+                const isTableActive =
+                  viewMode === "ORDER" &&
+                  activeTab.orderType === "DINE_IN" &&
+                  activeTab.tableId === ord.tableId;
+                const displayTotal = isTableActive
+                  ? combinedSubtotal + combinedTax
+                  : ord.grandTotal;
+                return (
+                  <button
+                    key={ord.id}
+                    type="button"
+                    onClick={() => openTableInPos(ord.tableId!)}
+                    className={`w-[72px] shrink-0 rounded-2xl border p-2 text-center cursor-pointer transition relative ${
+                      isTableActive
+                        ? "bg-amber-50 border-[#c99b3b] shadow-sm"
+                        : "bg-white border-amber-200 hover:border-[#c99b3b]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-center gap-1 text-[11px] font-extrabold text-[#100f23] truncate">
+                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+                      <span className="truncate">{ord.table?.label || "Tbl"}</span>
+                    </div>
+                    <div className="text-[10.5px] font-bold text-[#9e7724] tabular-nums mt-0.5">
+                      ₹{displayTotal.toFixed(0)}
+                    </div>
+                  </button>
+                );
+              })}
 
             {/* Parallel Draft Order Tabs */}
             {tabs.map((tab) => {
@@ -1412,9 +1608,14 @@ function PosContent() {
               {activeTab.orderType === "DINE_IN" ? (
                 <select
                   value={activeTab.tableId}
-                  onChange={(e) =>
-                    patchTab(activeTab.tabId, (p) => ({ ...p, tableId: e.target.value }))
-                  }
+                  onChange={(e) => {
+                    const nextTbl = e.target.value;
+                    if (nextTbl) {
+                      openTableInPos(nextTbl);
+                    } else {
+                      patchTab(activeTab.tabId, (p) => ({ ...p, tableId: "" }));
+                    }
+                  }}
                   className="h-9.5 px-2.5 rounded-xl border border-[#e6e0d4] bg-[#fbfaf7] text-xs font-semibold text-[#1d1b31] focus:border-[#4f28c9] focus:outline-none"
                 >
                   <option value="">Select Table</option>
@@ -1509,13 +1710,45 @@ function PosContent() {
               )}
             </div>
 
+            {/* Table Sync Status & Move Table Action */}
+            {activeTab.orderType === "DINE_IN" && activeTab.tableId && (
+              <div className="flex items-center justify-between gap-2 text-[10.5px]">
+                <span className="font-semibold text-[#7a7468]">
+                  {tableSyncStatus === "saving"
+                    ? "Saving to table..."
+                    : tableSyncStatus === "saved" || activeOrderForTable
+                    ? "✓ Saved to Table"
+                    : "Ready for Table"}
+                </span>
+                {activeOrderForTable &&
+                  tables.some((t) => t.status === "FREE" && t.id !== activeOrderForTable.tableId) && (
+                    <select
+                      value=""
+                      onChange={(e) => {
+                        if (e.target.value) handleTransferTable(e.target.value);
+                      }}
+                      className="h-7 px-2 rounded-lg border border-[#dfd9cb] bg-[#fbfaf7] text-[10.5px] font-bold text-[#4f28c9] cursor-pointer focus:outline-none"
+                    >
+                      <option value="">Move Table →</option>
+                      {tables
+                        .filter((t) => t.status === "FREE" && t.id !== activeOrderForTable.tableId)
+                        .map((t) => (
+                          <option key={t.id} value={t.id}>
+                            Move to {t.label}
+                          </option>
+                        ))}
+                    </select>
+                  )}
+              </div>
+            )}
+
             {/* Already Sent Items (if resuming running table) */}
-            {activeOrderForTable && activeOrderForTable.items.length > 0 && (
+            {activeOrderForTable && sentItems.length > 0 && (
               <div className="rounded-xl bg-[#f5f3ff] border border-[#ddd6fe] p-2.5 space-y-1">
                 <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#4f28c9]">
-                  Running KOT · {activeOrderForTable.orderNo}
+                  Sent to Kitchen · {activeOrderForTable.orderNo}
                 </div>
-                {activeOrderForTable.items.map((it) => (
+                {sentItems.map((it) => (
                   <div key={it.id} className="flex justify-between text-[11.5px] text-[#322f47]">
                     <span>{it.qty}× {it.nameSnapshot}</span>
                     <span className="font-bold tabular-nums">

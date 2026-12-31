@@ -146,6 +146,13 @@ export async function POST(
                   note: i.note || "",
                 }));
 
+        if (newItems.length === 0) {
+          await tx.restaurantOrderItem.updateMany({
+            where: { orderId: order.id, kotBatchNo: null },
+            data: { kotBatchNo: nextRound },
+          });
+        }
+
         if (kotSourceItems.length > 0) {
           const byStation = new Map<string, typeof kotSourceItems>();
           for (const it of kotSourceItems) {
