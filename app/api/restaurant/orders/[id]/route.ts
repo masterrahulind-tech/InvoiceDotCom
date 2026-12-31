@@ -25,7 +25,10 @@ const addItemsSchema = z.object({
 const settleSchema = z.object({
   action: z.literal("settle"),
   paymentMode: z.enum(["cash", "upi", "card", "split"]).default("upi"),
+  splitCashAmount: z.coerce.number().finite().min(0).optional().default(0),
+  splitUpiAmount: z.coerce.number().finite().min(0).optional().default(0),
   discountAmount: z.coerce.number().finite().min(0).optional().default(0),
+  couponCode: z.string().trim().max(30).optional().nullable(),
   redeemPoints: z.coerce.number().finite().min(0).optional().default(0),
   customerName: z.string().trim().max(120).optional().nullable(),
   customerPhone: z.string().trim().max(30).optional().nullable(),
@@ -197,37 +200,86 @@ export async function POST(
         where: { businessProfileId: ctx.activeProfileId },
       });
 
-      const phone = (parsed.data.customerPhone ?? order.customerPhone ?? "").trim();
-      const custName = (parsed.data.customerName ?? order.customerName ?? "Walk-in Guest").trim();
+      const phone = (parsed.data.customerPhone || order.customerPhone || "").trim();
+      const rawName = (parsed.data.customerName || order.customerName || "").trim();
+      const custName =
+        rawName || (order.table?.label ? `Table ${order.table.label}` : "Walk-in Guest");
       const manualDiscount = Math.min(order.subtotal, Math.max(0, parsed.data.discountAmount));
 
+      let couponCodeUsed: string | null = null;
+      let couponDiscount = 0;
       let loyaltyDiscount = 0;
       let pointsRedeemed = 0;
       let pointsEarned = 0;
 
       const settledResult = await prisma.$transaction(async (tx) => {
+        const guestAccount = phone
+          ? await tx.loyaltyAccount.findUnique({
+              where: { businessProfileId_phone: { businessProfileId: ctx.activeProfileId, phone } },
+            })
+          : null;
+        const isRegular = Boolean(guestAccount && guestAccount.visitCount >= 1);
+
+        // Apply custom coupon or auto-reward coupon if valid
+        const requestedCouponCode = parsed.data.couponCode?.trim().toUpperCase();
+        if (requestedCouponCode) {
+          const coupon = await tx.restaurantCoupon.findUnique({
+            where: {
+              businessProfileId_code: {
+                businessProfileId: ctx.activeProfileId,
+                code: requestedCouponCode,
+              },
+            },
+          });
+          const notExpired = !coupon?.expiresAt || coupon.expiresAt > new Date();
+          const withinLimit =
+            !coupon?.usageLimit || coupon.usedCount < coupon.usageLimit;
+          const meetsMin = order.subtotal >= (coupon?.minOrderAmount ?? 0);
+          const meetsRegular = !coupon?.regularOnly || isRegular;
+
+          if (coupon && coupon.active && notExpired && withinLimit && meetsMin && meetsRegular) {
+            const rawCoupon =
+              coupon.discountType === "PERCENT"
+                ? round2(order.subtotal * (coupon.discountValue / 100))
+                : round2(coupon.discountValue);
+            const capped = coupon.maxDiscountInr
+              ? Math.min(rawCoupon, coupon.maxDiscountInr)
+              : rawCoupon;
+            couponDiscount = Math.min(capped, Math.max(0, order.subtotal - manualDiscount));
+            couponCodeUsed = coupon.code;
+            await tx.restaurantCoupon.update({
+              where: { id: coupon.id },
+              data: { usedCount: { increment: 1 } },
+            });
+          }
+        }
+
         // Check & apply loyalty redemption if enabled & phone supplied
         if (settings?.loyaltyEnabled && phone && parsed.data.redeemPoints > 0) {
-          const acct = await tx.loyaltyAccount.findUnique({
-            where: { businessProfileId_phone: { businessProfileId: ctx.activeProfileId, phone } },
-          });
-          if (acct && acct.pointsBalance >= settings.minRedeemPoints) {
+          if (guestAccount && guestAccount.pointsBalance >= settings.minRedeemPoints) {
             const maxAllowedInr = round2(order.subtotal * (settings.maxDiscountPct / 100));
-            const requestedPoints = Math.min(parsed.data.redeemPoints, acct.pointsBalance);
+            const requestedPoints = Math.min(parsed.data.redeemPoints, guestAccount.pointsBalance);
             const rawValue = round2(requestedPoints * settings.pointValueInr);
-            loyaltyDiscount = Math.min(rawValue, maxAllowedInr, Math.max(0, order.subtotal - manualDiscount));
+            loyaltyDiscount = Math.min(
+              rawValue,
+              maxAllowedInr,
+              Math.max(0, order.subtotal - manualDiscount - couponDiscount)
+            );
             pointsRedeemed = round2(loyaltyDiscount / settings.pointValueInr);
           }
         }
 
-        const taxableTotal = Math.max(0, round2(order.subtotal - manualDiscount - loyaltyDiscount));
+        const taxableTotal = Math.max(
+          0,
+          round2(order.subtotal - manualDiscount - couponDiscount - loyaltyDiscount)
+        );
         const taxRatio = order.subtotal > 0 ? taxableTotal / order.subtotal : 0;
         const adjustedTax = round2(order.taxAmount * taxRatio);
         const cgst = round2(adjustedTax / 2);
         const sgst = round2(adjustedTax / 2);
         const finalGrandTotal = round2(taxableTotal + order.serviceChargeAmount + adjustedTax);
 
-        // Ensure or create Client record for core Invoice ledger compatibility
+        // Save/update Guest Client record in this business DB
         let client = await tx.client.findFirst({
           where: {
             businessProfileId: ctx.activeProfileId,
@@ -242,6 +294,11 @@ export async function POST(
               phone: phone || null,
               partyType: "customer",
             },
+          });
+        } else if (custName && custName !== "Walk-in Guest" && client.name === "Guest") {
+          client = await tx.client.update({
+            where: { id: client.id },
+            data: { name: custName },
           });
         }
 
@@ -260,7 +317,7 @@ export async function POST(
             billingType: "B2C",
             status: "paid",
             taxableAmount: taxableTotal,
-            discountAmount: round2(manualDiscount + loyaltyDiscount),
+            discountAmount: round2(manualDiscount + couponDiscount + loyaltyDiscount),
             cgstAmount: cgst,
             sgstAmount: sgst,
             igstAmount: 0,
@@ -294,9 +351,11 @@ export async function POST(
           },
         });
 
-        // Earn loyalty points on net paid total
-        if (settings?.loyaltyEnabled && phone) {
-          pointsEarned = round2((finalGrandTotal / 100) * settings.pointsPer100);
+        // Save guest visit + earn loyalty points whenever phone is supplied
+        if (phone) {
+          pointsEarned = settings?.loyaltyEnabled
+            ? round2((finalGrandTotal / 100) * settings.pointsPer100)
+            : 0;
           await tx.loyaltyAccount.upsert({
             where: { businessProfileId_phone: { businessProfileId: ctx.activeProfileId, phone } },
             update: {
@@ -318,6 +377,13 @@ export async function POST(
           });
         }
 
+        const splitCash =
+          parsed.data.paymentMode === "split" ? round2(parsed.data.splitCashAmount) : 0;
+        const splitUpi =
+          parsed.data.paymentMode === "split"
+            ? round2(parsed.data.splitUpiAmount || Math.max(0, finalGrandTotal - splitCash))
+            : 0;
+
         const updatedOrder = await tx.restaurantOrder.update({
           where: { id: order.id },
           data: {
@@ -325,6 +391,8 @@ export async function POST(
             customerName: custName,
             customerPhone: phone || null,
             discountAmount: manualDiscount,
+            couponCode: couponCodeUsed,
+            couponDiscount,
             loyaltyDiscount,
             loyaltyPointsRedeemed: pointsRedeemed,
             loyaltyPointsEarned: pointsEarned,
@@ -332,6 +400,8 @@ export async function POST(
             grandTotal: finalGrandTotal,
             paidAmount: finalGrandTotal,
             paymentMode: parsed.data.paymentMode,
+            splitCashAmount: splitCash,
+            splitUpiAmount: splitUpi,
             invoiceId: invoice.id,
             settledAt: new Date(),
           },

@@ -1,14 +1,25 @@
 import { NextRequest, NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
-import { createSession, AUTH_COOKIE_NAME } from "@/lib/auth";
+import { createSession, AUTH_COOKIE_NAME, buildAuthCookieOptions } from "@/lib/auth";
+
+function getRequestOrigin(request: NextRequest): string {
+  const fwdHost = request.headers.get("x-forwarded-host");
+  const fwdProto = request.headers.get("x-forwarded-proto") || "https";
+  if (fwdHost) {
+    return `${fwdProto}://${fwdHost}`;
+  }
+  return request.nextUrl.origin || process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+}
 
 export async function GET(request: NextRequest) {
-  const origin = process.env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin;
+  const origin = getRequestOrigin(request);
   const loginErrorUrl = (code: string) => {
     const url = new URL("/login", origin);
     url.searchParams.set("error", code);
-    return NextResponse.redirect(url);
+    const res = NextResponse.redirect(url);
+    res.cookies.delete("google_oauth_state");
+    res.cookies.delete("google_oauth_redirect");
+    return res;
   };
 
   try {
@@ -20,13 +31,8 @@ export async function GET(request: NextRequest) {
       return loginErrorUrl("google_cancelled");
     }
 
-    const cookieStore = await cookies();
-    const storedState = cookieStore.get("google_oauth_state")?.value;
-    const redirectTarget = cookieStore.get("google_oauth_redirect")?.value || "/dashboard";
-
-    // Clear temporary OAuth cookies
-    cookieStore.delete("google_oauth_state");
-    cookieStore.delete("google_oauth_redirect");
+    const storedState = request.cookies.get("google_oauth_state")?.value;
+    const redirectTarget = request.cookies.get("google_oauth_redirect")?.value || "/dashboard";
 
     if (!code || !state || !storedState || state !== storedState) {
       return loginErrorUrl("google_state_mismatch");
@@ -118,24 +124,28 @@ export async function GET(request: NextRequest) {
       name: user.name,
     });
 
-    cookieStore.set({
-      name: AUTH_COOKIE_NAME,
-      value: sessionToken,
-      httpOnly: true,
-      path: "/",
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-      maxAge: 60 * 60 * 24 * 7, // 7 days
-    });
-
-    const destination =
-      isNewUser || user.businessProfiles.length === 0
-        ? "/onboarding"
-        : redirectTarget.startsWith("/") && !redirectTarget.startsWith("//")
+    const safeTarget =
+      redirectTarget.startsWith("/") && !redirectTarget.startsWith("//")
         ? redirectTarget
         : "/dashboard";
 
-    return NextResponse.redirect(new URL(destination, origin));
+    const destination =
+      (isNewUser || user.businessProfiles.length === 0) &&
+      !safeTarget.startsWith("/restro-pos/register")
+        ? "/onboarding"
+        : safeTarget;
+
+    const response = NextResponse.redirect(new URL(destination, origin));
+    response.cookies.delete("google_oauth_state");
+    response.cookies.delete("google_oauth_redirect");
+    response.cookies.set({
+      name: AUTH_COOKIE_NAME,
+      value: sessionToken,
+      ...buildAuthCookieOptions(true),
+      secure: origin.startsWith("https://"),
+    });
+
+    return response;
   } catch (error) {
     console.error("Google OAuth callback error:", error);
     return loginErrorUrl("google_failed");

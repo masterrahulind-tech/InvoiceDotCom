@@ -21,6 +21,16 @@ export async function GET(req: Request) {
       where: { businessProfileId: ctx.activeProfileId },
     });
 
+    const now = new Date();
+    const activeCoupons = await prisma.restaurantCoupon.findMany({
+      where: {
+        businessProfileId: ctx.activeProfileId,
+        active: true,
+        OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
     if (phone) {
       const account = await prisma.loyaltyAccount.findUnique({
         where: {
@@ -30,7 +40,13 @@ export async function GET(req: Request) {
           },
         },
       });
-      return NextResponse.json({ account, settings });
+      const isRegular = Boolean(account && account.visitCount >= 1);
+      return NextResponse.json({
+        account,
+        settings,
+        isRegular,
+        coupons: activeCoupons.filter((c) => !c.regularOnly || isRegular),
+      });
     }
 
     const accounts = await prisma.loyaltyAccount.findMany({
@@ -45,6 +61,7 @@ export async function GET(req: Request) {
     return NextResponse.json({
       accounts,
       settings,
+      coupons: activeCoupons,
       summary: {
         membersCount: accounts.length,
         totalPointsOutstanding,

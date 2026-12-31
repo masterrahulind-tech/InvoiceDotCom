@@ -1,11 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import crypto from "crypto";
+
+function getRequestOrigin(request: NextRequest): string {
+  const fwdHost = request.headers.get("x-forwarded-host");
+  const fwdProto = request.headers.get("x-forwarded-proto") || "https";
+  if (fwdHost) {
+    return `${fwdProto}://${fwdHost}`;
+  }
+  return request.nextUrl.origin || process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+}
 
 export async function GET(request: NextRequest) {
   const clientId = process.env.GOOGLE_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
-  const origin = process.env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin;
+  const origin = getRequestOrigin(request);
+  const isHttps = origin.startsWith("https://");
   const redirectParam = request.nextUrl.searchParams.get("redirect") || "/dashboard";
   const safeRedirect =
     redirectParam.startsWith("/") && !redirectParam.startsWith("//")
@@ -19,28 +28,6 @@ export async function GET(request: NextRequest) {
   }
 
   const state = crypto.randomBytes(24).toString("hex");
-  const cookieStore = await cookies();
-
-  cookieStore.set({
-    name: "google_oauth_state",
-    value: state,
-    httpOnly: true,
-    sameSite: "lax",
-    path: "/",
-    secure: process.env.NODE_ENV === "production",
-    maxAge: 60 * 10, // 10 minutes
-  });
-
-  cookieStore.set({
-    name: "google_oauth_redirect",
-    value: safeRedirect,
-    httpOnly: true,
-    sameSite: "lax",
-    path: "/",
-    secure: process.env.NODE_ENV === "production",
-    maxAge: 60 * 10,
-  });
-
   const redirectUri = `${origin.replace(/\/$/, "")}/api/auth/google/callback`;
   const authUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   authUrl.searchParams.set("client_id", clientId);
@@ -51,5 +38,27 @@ export async function GET(request: NextRequest) {
   authUrl.searchParams.set("prompt", "select_account");
   authUrl.searchParams.set("access_type", "online");
 
-  return NextResponse.redirect(authUrl);
+  const response = NextResponse.redirect(authUrl);
+
+  response.cookies.set({
+    name: "google_oauth_state",
+    value: state,
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+    secure: isHttps,
+    maxAge: 60 * 10, // 10 minutes
+  });
+
+  response.cookies.set({
+    name: "google_oauth_redirect",
+    value: safeRedirect,
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+    secure: isHttps,
+    maxAge: 60 * 10,
+  });
+
+  return response;
 }

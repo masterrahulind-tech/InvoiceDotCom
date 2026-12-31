@@ -163,6 +163,24 @@ export async function POST(req: Request) {
         },
       });
 
+      if (data.customerPhone && data.customerPhone.trim().length >= 7) {
+        const cleanPhone = data.customerPhone.trim();
+        const existingClient = await tx.client.findFirst({
+          where: { businessProfileId: ctx.activeProfileId, phone: cleanPhone },
+          select: { id: true },
+        });
+        if (!existingClient) {
+          await tx.client.create({
+            data: {
+              businessProfileId: ctx.activeProfileId,
+              name: data.customerName?.trim() || "Guest",
+              phone: cleanPhone,
+              partyType: "customer",
+            },
+          });
+        }
+      }
+
       if (data.orderType === "DINE_IN" && data.tableId) {
         await tx.restaurantTable.updateMany({
           where: { id: data.tableId, businessProfileId: ctx.activeProfileId },

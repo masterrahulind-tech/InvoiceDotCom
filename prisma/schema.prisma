@@ -75,6 +75,7 @@ model BusinessProfile {
   loyaltyAccounts    LoyaltyAccount[]
   customerFeedbacks  CustomerFeedback[]
   nfcCards           NfcCard[]
+  restaurantCoupons  RestaurantCoupon[]
 }
 
 model SubscriptionPlan {
@@ -441,6 +442,8 @@ model RestaurantOrder {
   status                String                @default("OPEN") // OPEN | KOT_SENT | READY | BILLED | SETTLED | CANCELLED
   subtotal              Float                 @default(0)
   discountAmount        Float                 @default(0)
+  couponCode            String?
+  couponDiscount        Float                 @default(0)
   loyaltyDiscount       Float                 @default(0)
   loyaltyPointsRedeemed Float                 @default(0)
   loyaltyPointsEarned   Float                 @default(0)
@@ -449,6 +452,8 @@ model RestaurantOrder {
   grandTotal            Float                 @default(0)
   paidAmount            Float                 @default(0)
   paymentMode           String?               // cash | upi | card | split
+  splitCashAmount       Float                 @default(0)
+  splitUpiAmount        Float                 @default(0)
   invoiceId             String?
   notes                 String?
   kotRound              Int                   @default(0)
@@ -552,6 +557,29 @@ model NfcCard {
   table             RestaurantTable? @relation(fields: [tableId], references: [id])
 
   @@index([businessProfileId])
+}
+
+model RestaurantCoupon {
+  id                String          @id @default(uuid())
+  businessProfileId String
+  code              String
+  title             String
+  discountType      String          @default("PERCENT") // PERCENT | FLAT
+  discountValue     Float
+  minOrderAmount    Float           @default(0)
+  maxDiscountInr    Float?
+  regularOnly       Boolean         @default(false)
+  autoApply         Boolean         @default(false)
+  usageLimit        Int?
+  usedCount         Int             @default(0)
+  active            Boolean         @default(true)
+  expiresAt         DateTime?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  businessProfile   BusinessProfile @relation(fields: [businessProfileId], references: [id], onDelete: Cascade)
+
+  @@unique([businessProfileId, code])
+  @@index([businessProfileId, active])
 }
 
 model SystemNotification {
