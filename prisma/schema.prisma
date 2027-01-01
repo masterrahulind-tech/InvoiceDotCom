@@ -77,6 +77,8 @@ model BusinessProfile {
   nfcCards              NfcCard[]
   restaurantCoupons     RestaurantCoupon[]
   categoryChangeRequests CategoryChangeRequest[]
+  cashflowTransactions  CashflowTransaction[]
+  commissionRecords     CommissionRecord[]
 }
 
 model SubscriptionPlan {
@@ -710,4 +712,33 @@ model VisitorLead {
 
   @@index([leadStatus, lastSeenAt])
   @@index([ipAddress])
+}
+
+model CashflowTransaction {
+  id                String          @id @default(uuid())
+  businessProfileId String
+  description       String
+  type              String          @default("in") // in | out
+  category          String          @default("General")
+  amount            Float
+  txnDate           DateTime        @default(now())
+  createdAt         DateTime        @default(now())
+  businessProfile   BusinessProfile @relation(fields: [businessProfileId], references: [id], onDelete: Cascade)
+
+  @@index([businessProfileId, txnDate])
+}
+
+model CommissionRecord {
+  id                String          @id @default(uuid())
+  businessProfileId String
+  property          String
+  client            String
+  type              String          @default("Sale Commission")
+  amount            Float
+  status            String          @default("Pending") // Paid | Processing | Pending
+  dealDate          DateTime        @default(now())
+  createdAt         DateTime        @default(now())
+  businessProfile   BusinessProfile @relation(fields: [businessProfileId], references: [id], onDelete: Cascade)
+
+  @@index([businessProfileId, status])
 }
