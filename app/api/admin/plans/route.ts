@@ -10,9 +10,11 @@ const createPlanSchema = z.object({
   features: z.array(z.string().trim().min(1)).max(25),
   serviceKeys: z.array(z.string().trim().min(1)).max(30).default([]),
   businessCategory: z.string().trim().min(1).max(40).default("ALL"),
+  subscriptionType: z.string().trim().min(1).max(40).default("CORE"),
   invoiceLimitMonthly: z.number().int().min(0).default(0),
   invoiceLimitYearly: z.number().int().min(0).default(0),
   maxUsers: z.number().int().min(0).default(1),
+  maxUpiMethods: z.number().int().min(0).default(1),
   active: z.boolean().default(true),
 });
 
@@ -57,9 +59,11 @@ export async function POST(request: NextRequest) {
         features: JSON.stringify(parsed.data.features),
         serviceKeys: JSON.stringify(parsed.data.serviceKeys),
         businessCategory: parsed.data.businessCategory,
+        subscriptionType: parsed.data.subscriptionType,
         invoiceLimitMonthly: parsed.data.invoiceLimitMonthly,
         invoiceLimitYearly: parsed.data.invoiceLimitYearly,
         maxUsers: parsed.data.maxUsers,
+        maxUpiMethods: parsed.data.maxUpiMethods,
         active: parsed.data.active,
       },
       include: {

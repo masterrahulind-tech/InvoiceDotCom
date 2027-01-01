@@ -146,9 +146,19 @@ export async function PUT(request: NextRequest) {
       );
     }
 
+    // Lock Industry / Vertical after registration unless changed by Super Admin
+    const dbUser = await prisma.user.findUnique({
+      where: { id: session.userId },
+      select: { systemRole: true },
+    });
+    const safeUpdateData = { ...profileParsed.data };
+    if (existing.vertical && dbUser?.systemRole !== "SUPER_ADMIN") {
+      delete safeUpdateData.vertical;
+    }
+
     const updated = await prisma.businessProfile.update({
       where: { id },
-      data: profileParsed.data,
+      data: safeUpdateData,
       include: { paymentMethods: true },
     });
 

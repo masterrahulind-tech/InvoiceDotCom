@@ -86,9 +86,11 @@ model SubscriptionPlan {
   features            String
   serviceKeys         String               @default("[]")
   businessCategory    String               @default("ALL")
+  subscriptionType    String               @default("CORE")
   invoiceLimitMonthly Int                  @default(0)
   invoiceLimitYearly  Int                  @default(0)
   maxUsers            Int                  @default(1)
+  maxUpiMethods       Int                  @default(1)
   active              Boolean              @default(true)
   createdAt           DateTime             @default(now())
   subscriptions       TenantSubscription[]
@@ -106,6 +108,7 @@ model TenantSubscription {
   customInvoiceLimitMonthly  Int?
   customInvoiceLimitYearly   Int?
   customMaxUsers             Int?
+  customMaxUpiMethods        Int?
   createdAt                  DateTime         @default(now())
   businessProfile            BusinessProfile  @relation(fields: [businessProfileId], references: [id], onDelete: Cascade)
   plan                       SubscriptionPlan @relation(fields: [planId], references: [id])

@@ -5,6 +5,7 @@ import { requireSuperAdmin } from "@/lib/admin-auth";
 
 const updateTenantSchema = z.object({
   isVerified: z.boolean().optional(),
+  vertical: z.string().trim().min(1).max(40).optional(),
   subscription: z
     .object({
       planId: z.string().nullable(),
@@ -18,6 +19,7 @@ const updateTenantSchema = z.object({
       customInvoiceLimitMonthly: z.number().int().min(0).nullable().optional(),
       customInvoiceLimitYearly: z.number().int().min(0).nullable().optional(),
       customMaxUsers: z.number().int().min(0).nullable().optional(),
+      customMaxUpiMethods: z.number().int().min(0).nullable().optional(),
     })
     .optional(),
 });
@@ -101,13 +103,16 @@ export async function PATCH(
       return NextResponse.json({ error: "Tenant not found" }, { status: 404 });
     }
 
-    const { isVerified, subscription } = parsed.data;
+    const { isVerified, vertical, subscription } = parsed.data;
 
     await prisma.$transaction(async (tx) => {
-      if (typeof isVerified === "boolean") {
+      if (typeof isVerified === "boolean" || vertical) {
         await tx.businessProfile.update({
           where: { id },
-          data: { isVerified },
+          data: {
+            ...(typeof isVerified === "boolean" ? { isVerified } : {}),
+            ...(vertical ? { vertical } : {}),
+          },
         });
       }
 
@@ -152,6 +157,10 @@ export async function PATCH(
             subscription.customMaxUsers !== undefined
               ? subscription.customMaxUsers
               : existing.subscription?.customMaxUsers ?? null;
+          const customUpiLimit =
+            subscription.customMaxUpiMethods !== undefined
+              ? subscription.customMaxUpiMethods
+              : existing.subscription?.customMaxUpiMethods ?? null;
 
           await tx.tenantSubscription.upsert({
             where: { businessProfileId: id },
@@ -165,6 +174,7 @@ export async function PATCH(
               customInvoiceLimitMonthly: customMonthLimit,
               customInvoiceLimitYearly: customYearLimit,
               customMaxUsers: customUserLimit,
+              customMaxUpiMethods: customUpiLimit,
             },
             create: {
               businessProfileId: id,
@@ -177,6 +187,7 @@ export async function PATCH(
               customInvoiceLimitMonthly: customMonthLimit,
               customInvoiceLimitYearly: customYearLimit,
               customMaxUsers: customUserLimit,
+              customMaxUpiMethods: customUpiLimit,
             },
           });
         }

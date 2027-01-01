@@ -31,13 +31,21 @@ export const BUSINESS_CATEGORIES = [
   { id: "services", label: "Services, Agencies & Freelancers" },
 ] as const;
 
+export const SUBSCRIPTION_TYPES = [
+  { id: "CORE", label: "Core Business Billing" },
+  { id: "RESTAURANT_POS", label: "Restaurant POS & KDS" },
+  { id: "ENTERPRISE", label: "Enterprise All-in-One" },
+] as const;
+
 export function resolveTenantQuotas(opts: {
   planInvoiceLimitMonthly?: number | null;
   planInvoiceLimitYearly?: number | null;
   planMaxUsers?: number | null;
+  planMaxUpiMethods?: number | null;
   customInvoiceLimitMonthly?: number | null;
   customInvoiceLimitYearly?: number | null;
   customMaxUsers?: number | null;
+  customMaxUpiMethods?: number | null;
 }) {
   return {
     invoiceLimitMonthly:
@@ -45,6 +53,7 @@ export function resolveTenantQuotas(opts: {
     invoiceLimitYearly:
       opts.customInvoiceLimitYearly ?? opts.planInvoiceLimitYearly ?? 0,
     maxUsers: opts.customMaxUsers ?? opts.planMaxUsers ?? 0,
+    maxUpiMethods: opts.customMaxUpiMethods ?? opts.planMaxUpiMethods ?? 1,
   };
 }
 

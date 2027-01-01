@@ -13,6 +13,10 @@
   "dependencies": {
     "@base-ui/react": "^1.6.0",
     "@hookform/resolvers": "^5.4.0",
+    "@neon/config": "^1.20.2",
+    "@neon/env": "^2.2.3",
+    "@neon/realtime": "^0.3.1",
+    "@neon/realtime-react": "^0.3.0",
     "@neondatabase/serverless": "^0.10.0",
     "@prisma/adapter-neon": "^5.22.0",
     "@prisma/client": "^5.22.0",

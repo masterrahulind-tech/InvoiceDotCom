@@ -16,11 +16,11 @@ export default function ProfileSettingsPage() {
   const [businessType, setBusinessType] = useState<"individual" | "registered">("individual");
   const [businessName, setBusinessName] = useState("");
   const [vertical, setVertical] = useState("");
-  
+
   // Localization state
   const [country, setCountry] = useState("India");
   const [currency, setCurrency] = useState("INR");
-  
+
   // Tax and payment details
   const [gstin, setGstin] = useState("");
   const [pan, setPan] = useState("");
@@ -105,10 +105,10 @@ export default function ProfileSettingsPage() {
         setError(data.error || "Failed to save profile");
         return;
       }
-      
+
       setSuccessMsg("Profile updated successfully!");
       setIsLocked(true); // Re-lock after saving
-      
+
       // Auto-hide success message
       setTimeout(() => setSuccessMsg(null), 3000);
     } catch {
@@ -132,13 +132,13 @@ export default function ProfileSettingsPage() {
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-8 bg-white p-6 md:p-8 rounded-xl border border-gray-200 shadow-sm">
-        
+
         {/* Section 1: Basic Info */}
         <div>
           <div className="flex items-center justify-between border-b pb-2 mb-4">
             <h2 className="text-lg font-semibold" style={{ color: '#1f2029' }}>Basic Details</h2>
-            <button 
-              type="button" 
+            <button
+              type="button"
               onClick={() => setIsLocked(!isLocked)}
               className="text-sm flex items-center gap-1 text-gray-500 hover:text-gray-800 transition-colors"
             >
@@ -168,23 +168,31 @@ export default function ProfileSettingsPage() {
               />
             </div>
             <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">Industry / Vertical</label>
+              <label className="mb-1 block text-sm font-medium text-gray-700">
+                Industry / Vertical
+              </label>
               <select
                 value={vertical}
+                disabled={Boolean(vertical)}
                 onChange={(e) => setVertical(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:bg-slate-100 disabled:text-slate-600 disabled:cursor-not-allowed"
               >
                 <option value="">Select industry</option>
                 <option value="retail">Retail / Shop</option>
                 <option value="wholesale">Wholesale</option>
                 <option value="freelance">Freelance / Services</option>
                 <option value="school">School / Education</option>
-                <option value="restaurant">Restaurant / F&B</option>
+                <option value="restaurant">Restaurant / F&amp;B</option>
                 <option value="logistics">Logistics / Transport</option>
                 <option value="healthcare">Healthcare</option>
                 <option value="tech">Technology</option>
                 <option value="other">Other</option>
               </select>
+              {vertical && (
+                <p className="mt-1 text-[11px] font-medium text-slate-500">
+                  Locked after registration · Contact Support Admin to change business category.
+                </p>
+              )}
             </div>
             <div>
               <label className="mb-1 block text-sm font-medium text-gray-700">Business Type</label>

@@ -16,6 +16,7 @@ const tableSchema = z.object({
 
 const updateTableSchema = z.object({
   id: z.string().min(1),
+  areaId: z.string().optional().nullable(),
   label: z.string().trim().min(1).max(30).optional(),
   capacity: z.coerce.number().int().min(1).max(40).optional(),
   status: z.enum(["FREE", "OCCUPIED", "BILL_PRINTED", "RESERVED"]).optional(),
@@ -179,9 +180,22 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ error: "Table not found" }, { status: 404 });
     }
 
+    if (parsed.data.areaId) {
+      const ownedArea = await prisma.restaurantArea.findFirst({
+        where: { id: parsed.data.areaId, businessProfileId: ctx.activeProfileId },
+        select: { id: true },
+      });
+      if (!ownedArea) {
+        return NextResponse.json({ error: "Invalid area" }, { status: 400 });
+      }
+    }
+
     const table = await prisma.restaurantTable.update({
       where: { id: existing.id },
       data: {
+        ...(parsed.data.areaId !== undefined && parsed.data.areaId !== null
+          ? { areaId: parsed.data.areaId }
+          : {}),
         ...(parsed.data.label !== undefined ? { label: parsed.data.label } : {}),
         ...(parsed.data.capacity !== undefined ? { capacity: parsed.data.capacity } : {}),
         ...(parsed.data.status !== undefined

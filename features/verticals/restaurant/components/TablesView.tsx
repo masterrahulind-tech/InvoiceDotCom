@@ -12,6 +12,7 @@ import {
   Receipt,
   CheckCircle2,
   RefreshCw,
+  Pencil,
 } from "lucide-react";
 
 interface Area {
@@ -73,7 +74,14 @@ export default function RestaurantTablesPage() {
   const [areaName, setAreaName] = useState("");
 
   const [showTableModal, setShowTableModal] = useState(false);
+  const [editingTableId, setEditingTableId] = useState<string | null>(null);
   const [tableForm, setTableForm] = useState({ areaId: "", label: "", capacity: 4 });
+
+  const openEditTableModal = (t: TableRow) => {
+    setEditingTableId(t.id);
+    setTableForm({ areaId: t.areaId, label: t.label, capacity: t.capacity });
+    setShowTableModal(true);
+  };
 
   const loadData = async () => {
     try {
@@ -320,6 +328,14 @@ export default function RestaurantTablesPage() {
                     <Receipt className="w-3.5 h-3.5" />
                     {t.activeOrder ? "Manage Order" : "Open POS"}
                   </Link>
+                  <button
+                    type="button"
+                    onClick={() => openEditTableModal(t)}
+                    className="px-2.5 py-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-indigo-600 hover:border-indigo-300 cursor-pointer"
+                    title="Edit Table"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
                   {t.status === "FREE" && (
                     <button
                       onClick={() => setTableStatus(t.id, "RESERVED")}
@@ -387,17 +403,54 @@ export default function RestaurantTablesPage() {
         </div>
       )}
 
-      {/* Add Table Modal */}
+      {/* Add / Edit Table Modal */}
       {showTableModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs" onClick={() => setShowTableModal(false)} />
+          <div
+            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
+            onClick={() => {
+              setShowTableModal(false);
+              setEditingTableId(null);
+            }}
+          />
           <form
-            onSubmit={handleAddTable}
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!editingTableId) {
+                await handleAddTable(e);
+                return;
+              }
+              const res = await fetch("/api/restaurant/tables", {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  id: editingTableId,
+                  areaId: tableForm.areaId || undefined,
+                  label: tableForm.label.trim(),
+                  capacity: tableForm.capacity,
+                }),
+              });
+              if (res.ok) {
+                setShowTableModal(false);
+                setEditingTableId(null);
+                setTableForm((prev) => ({ ...prev, label: "", capacity: 4 }));
+                await loadData();
+              }
+            }}
             className="relative z-10 w-full max-w-sm bg-white rounded-3xl p-6 shadow-2xl space-y-4"
           >
             <div className="flex items-center justify-between">
-              <h3 className="font-heading text-lg font-extrabold text-slate-900">Add Table</h3>
-              <button type="button" onClick={() => setShowTableModal(false)} className="text-slate-400 cursor-pointer">
+              <h3 className="font-heading text-lg font-extrabold text-slate-900">
+                {editingTableId ? "Edit Table" : "Add Table"}
+              </h3>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowTableModal(false);
+                  setEditingTableId(null);
+                }}
+                className="text-slate-400 cursor-pointer"
+              >
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -443,7 +496,7 @@ export default function RestaurantTablesPage() {
               type="submit"
               className="w-full h-11 rounded-xl bg-gradient-to-r from-[#6730e3] to-[#2563eb] text-white text-sm font-bold cursor-pointer"
             >
-              Add Table
+              {editingTableId ? "Save Changes" : "Add Table"}
             </button>
           </form>
         </div>

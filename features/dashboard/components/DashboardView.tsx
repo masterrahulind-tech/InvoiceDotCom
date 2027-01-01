@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { RealtimeLiveFeedCard } from "@/components/RealtimeLiveFeedCard";
 import {
   AlertTriangle,
   ArrowRight,
@@ -906,6 +907,9 @@ export function DashboardView() {
           )}
         </DashCard>
       </section>
+
+      {/* Neon Realtime Live Feed */}
+      <RealtimeLiveFeedCard />
     </div>
   );
 }

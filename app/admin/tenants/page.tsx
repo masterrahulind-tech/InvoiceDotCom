@@ -58,6 +58,7 @@ export default async function AdminTenantsPage({
           customInvoiceLimitMonthly: t.subscription.customInvoiceLimitMonthly,
           customInvoiceLimitYearly: t.subscription.customInvoiceLimitYearly,
           customMaxUsers: t.subscription.customMaxUsers,
+          customMaxUpiMethods: t.subscription.customMaxUpiMethods,
         }
       : null,
     counts: {

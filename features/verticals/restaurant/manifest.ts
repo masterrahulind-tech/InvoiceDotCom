@@ -16,6 +16,7 @@ export const restaurantManifest: VerticalModuleManifest = {
     { name: "Menu", href: "/restaurant/menu", iconKey: "menu" },
     { name: "Growth", href: "/restaurant/growth", iconKey: "loyalty" },
     { name: "Reports", href: "/restaurant/reports", iconKey: "reports" },
+    { name: "Payments", href: "/settings/payment", iconKey: "transactions" },
     { name: "Outlet", href: "/restaurant/outlet", iconKey: "settings" },
   ],
 };

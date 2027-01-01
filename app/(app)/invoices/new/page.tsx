@@ -20,6 +20,7 @@ import { usePhysicalBarcodeScanner } from "@/lib/usePhysicalBarcodeScanner";
 import { useScannerStore } from "@/lib/store/useScannerStore";
 import { PageHeroBanner } from "@/components/PageHeroBanner";
 import { HAPTIC_DETENT_CLASS, RollingNumber } from "@/components/ui/MotionPrimitives";
+import { UpiQrPayModal } from "@/components/UpiQrPayModal";
 
 const round2 = (num: number) => Math.round((num + Number.EPSILON) * 100) / 100;
 
@@ -49,6 +50,12 @@ function InvoiceBuilderForm() {
   const [notes, setNotes] = useState("Thank you for your business!");
   const [terms, setTerms] = useState("Payment due within 15 days.");
   const [paidAmount, setPaidAmount] = useState("0");
+  const [invoicePayMode, setInvoicePayMode] = useState<"cash" | "upi" | "bank" | "card" | "credit">("cash");
+  const [upiModalOpen, setUpiModalOpen] = useState(false);
+  const [configuredUpiId, setConfiguredUpiId] = useState("");
+  const [configuredMethods, setConfiguredMethods] = useState<
+    Array<{ id: string; type: string; value: string; isDefault: boolean }>
+  >([]);
 
   const hasGst = !!businessProfile?.gstin;
   
@@ -115,14 +122,20 @@ function InvoiceBuilderForm() {
     async function loadData() {
       try {
         setLoading(true);
-        const [partiesRes, itemsRes, profileRes] = await Promise.all([
+        const [partiesRes, itemsRes, profileRes, payRes] = await Promise.all([
           fetch("/api/parties"),
           fetch("/api/items"),
           fetch("/api/business-profiles"),
+          fetch("/api/settings/payment"),
         ]);
         const pData = await partiesRes.json();
         const iData = await itemsRes.json();
         const profileData = await profileRes.json();
+        if (payRes.ok) {
+          const payData = await payRes.json();
+          setConfiguredUpiId(payData.upiId || "");
+          setConfiguredMethods(payData.paymentMethods || []);
+        }
 
         setParties(pData.parties || []);
         setItems(iData.items || []);
@@ -284,13 +297,7 @@ function InvoiceBuilderForm() {
 
   const grandTotal = round2(totalTaxable + totalTax);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedClientId) {
-      setShowClientModal(true);
-      return;
-    }
-
+  const submitInvoice = async (paidOverride?: number) => {
     try {
       const res = await fetch("/api/invoices", {
         method: "POST",
@@ -303,10 +310,11 @@ function InvoiceBuilderForm() {
           invoiceNo: invoiceNo || undefined,
           lineItems,
           customFields: [
-            { fieldKey: "Transaction Type", fieldValue: transactionType }
+            { fieldKey: "Transaction Type", fieldValue: transactionType },
+            { fieldKey: "Payment Mode", fieldValue: invoicePayMode.toUpperCase() },
           ],
           totalAmount: grandTotal,
-          paidAmount: parseFloat(paidAmount) || 0,
+          paidAmount: paidOverride !== undefined ? paidOverride : parseFloat(paidAmount) || 0,
           notes,
           terms,
           vehicleNo: vehicleNo || undefined,
@@ -326,6 +334,19 @@ function InvoiceBuilderForm() {
       console.error(err);
       alert("Error saving invoice");
     }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedClientId) {
+      setShowClientModal(true);
+      return;
+    }
+    if (invoicePayMode === "upi" && grandTotal > 0) {
+      setUpiModalOpen(true);
+      return;
+    }
+    await submitInvoice();
   };
 
   if (loading) {
@@ -784,6 +805,34 @@ function InvoiceBuilderForm() {
           </div>
 
           <div className="p-3 bg-white/10 backdrop-blur-md flex flex-col gap-3 rounded-b-[20px]">
+            <div className="grid grid-cols-5 gap-1 p-1 rounded-xl bg-white/10 border border-white/10">
+              {(
+                [
+                  { id: "cash", label: "Cash" },
+                  { id: "upi", label: "UPI QR" },
+                  { id: "bank", label: "Bank" },
+                  { id: "card", label: "Card" },
+                  { id: "credit", label: "Credit" },
+                ] as const
+              ).map((pm) => (
+                <button
+                  key={pm.id}
+                  type="button"
+                  onClick={() => {
+                    setInvoicePayMode(pm.id);
+                    if (pm.id === "credit") setPaidAmount("0");
+                    else if (pm.id === "upi" || pm.id === "card") setPaidAmount(String(grandTotal));
+                  }}
+                  className={`py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                    invoicePayMode === pm.id
+                      ? "bg-white text-slate-900 shadow-xs"
+                      : "text-white/80 hover:text-white"
+                  }`}
+                >
+                  {pm.label}
+                </button>
+              ))}
+            </div>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
                 <CreditCard className="w-4 h-4 text-emerald-300" />
@@ -800,10 +849,34 @@ function InvoiceBuilderForm() {
               type="submit"
               className={`w-full py-3.5 rounded-xl bg-white hover:bg-slate-100 text-slate-900 font-extrabold text-sm shadow-lg flex items-center justify-center gap-2 cursor-pointer ${HAPTIC_DETENT_CLASS}`}
             >
-              <Receipt className="w-4 h-4 text-[#6730e3]" /> Generate {documentType} Now
+              <Receipt className="w-4 h-4 text-[#6730e3]" />{" "}
+              {invoicePayMode === "upi" && grandTotal > 0
+                ? `Show UPI QR & Generate ${documentType}`
+                : `Generate ${documentType} Now`}
             </button>
           </div>
         </div>
+
+        <UpiQrPayModal
+          open={upiModalOpen}
+          onClose={() => setUpiModalOpen(false)}
+          amount={grandTotal}
+          upiId={
+            configuredUpiId ||
+            businessProfile?.upiId ||
+            configuredMethods.find((m) => m.type === "UPI")?.value ||
+            ""
+          }
+          businessName={businessProfile?.businessName || "InvoiceDotCom"}
+          referenceLabel={invoiceNo || `${documentType} · ${selectedParty?.name || "Customer"}`}
+          paymentLink={configuredMethods.find((m) => m.type === "PAYMENT_LINK")?.value || null}
+          confirmLabel={`Payment Verified · Generate ${documentType}`}
+          onConfirm={async () => {
+            setUpiModalOpen(false);
+            setPaidAmount(String(grandTotal));
+            await submitInvoice(grandTotal);
+          }}
+        />
 
         {/* Live PDF Preview Canvas */}
         <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] min-h-[400px] flex flex-col hidden lg:flex">

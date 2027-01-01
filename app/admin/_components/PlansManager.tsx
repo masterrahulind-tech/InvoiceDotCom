@@ -19,7 +19,7 @@ import {
   Lock,
 } from "lucide-react";
 import { useAdminToast } from "./AdminToast";
-import { ALL_SERVICE_KEYS, BUSINESS_CATEGORIES, PLATFORM_SERVICES, parseJsonKeyList } from "@/lib/entitlements";
+import { ALL_SERVICE_KEYS, BUSINESS_CATEGORIES, PLATFORM_SERVICES, SUBSCRIPTION_TYPES, parseJsonKeyList } from "@/lib/entitlements";
 import {
   HoldToConfirmButton,
   LiquidHeart,
@@ -37,9 +37,11 @@ export interface PlanItem {
   features: string[];
   serviceKeys: string[];
   businessCategory: string;
+  subscriptionType: string;
   invoiceLimitMonthly: number;
   invoiceLimitYearly: number;
   maxUsers: number;
+  maxUpiMethods: number;
   active: boolean;
   subscriberCount: number;
   createdAt: string;
@@ -94,9 +96,11 @@ export function PlansManager({
   ]);
   const [serviceKeys, setServiceKeys] = useState<string[]>(ALL_SERVICE_KEYS);
   const [businessCategory, setBusinessCategory] = useState<string>("ALL");
+  const [subscriptionType, setSubscriptionType] = useState<string>("CORE");
   const [invoiceLimitMonthly, setInvoiceLimitMonthly] = useState<string>("0");
   const [invoiceLimitYearly, setInvoiceLimitYearly] = useState<string>("0");
   const [maxUsers, setMaxUsers] = useState<string>("5");
+  const [maxUpiMethods, setMaxUpiMethods] = useState<string>("1");
   const [pinnedPlanIds, setPinnedPlanIds] = useState<Set<string>>(new Set());
   const [newFeature, setNewFeature] = useState("");
   const [saving, setSaving] = useState(false);
@@ -125,9 +129,11 @@ export function PlansManager({
     setFeatures(["Unlimited GST Invoices", "WhatsApp & Email Sharing"]);
     setServiceKeys(ALL_SERVICE_KEYS);
     setBusinessCategory("ALL");
+    setSubscriptionType("CORE");
     setInvoiceLimitMonthly("0");
     setInvoiceLimitYearly("0");
     setMaxUsers("5");
+    setMaxUpiMethods("1");
     setNewFeature("");
     setModalOpen(true);
   };
@@ -141,9 +147,11 @@ export function PlansManager({
     setFeatures([...plan.features]);
     setServiceKeys(plan.serviceKeys?.length ? [...plan.serviceKeys] : ALL_SERVICE_KEYS);
     setBusinessCategory(plan.businessCategory || "ALL");
+    setSubscriptionType(plan.subscriptionType || "CORE");
     setInvoiceLimitMonthly(String(plan.invoiceLimitMonthly ?? 0));
     setInvoiceLimitYearly(String(plan.invoiceLimitYearly ?? 0));
     setMaxUsers(String(plan.maxUsers ?? 1));
+    setMaxUpiMethods(String(plan.maxUpiMethods ?? 1));
     setNewFeature("");
     setModalOpen(true);
   };
@@ -157,9 +165,11 @@ export function PlansManager({
     setFeatures([...plan.features]);
     setServiceKeys(plan.serviceKeys?.length ? [...plan.serviceKeys] : ALL_SERVICE_KEYS);
     setBusinessCategory(plan.businessCategory || "ALL");
+    setSubscriptionType(plan.subscriptionType || "CORE");
     setInvoiceLimitMonthly(String(plan.invoiceLimitMonthly ?? 0));
     setInvoiceLimitYearly(String(plan.invoiceLimitYearly ?? 0));
     setMaxUsers(String(plan.maxUsers ?? 1));
+    setMaxUpiMethods(String(plan.maxUpiMethods ?? 1));
     setNewFeature("");
     setModalOpen(true);
   };
@@ -231,9 +241,11 @@ export function PlansManager({
         features,
         serviceKeys,
         businessCategory,
+        subscriptionType,
         invoiceLimitMonthly: Math.max(0, Math.round(Number(invoiceLimitMonthly) || 0)),
         invoiceLimitYearly: Math.max(0, Math.round(Number(invoiceLimitYearly) || 0)),
         maxUsers: Math.max(0, Math.round(Number(maxUsers) || 0)),
+        maxUpiMethods: Math.max(0, Math.round(Number(maxUpiMethods) || 0)),
         active,
       };
 
@@ -257,9 +269,11 @@ export function PlansManager({
         features: parseFeaturesRaw(json.plan.features),
         serviceKeys: parsedServices.length > 0 ? parsedServices : ALL_SERVICE_KEYS,
         businessCategory: json.plan.businessCategory || "ALL",
+        subscriptionType: json.plan.subscriptionType || "CORE",
         invoiceLimitMonthly: json.plan.invoiceLimitMonthly ?? 0,
         invoiceLimitYearly: json.plan.invoiceLimitYearly ?? 0,
         maxUsers: json.plan.maxUsers ?? 1,
+        maxUpiMethods: json.plan.maxUpiMethods ?? 1,
         active: json.plan.active,
         subscriberCount: json.plan._count?.subscriptions ?? 0,
         createdAt: json.plan.createdAt,
@@ -545,6 +559,9 @@ export function PlansManager({
                   )}
                 </div>
                 <div className="mt-3 flex flex-wrap gap-1.5">
+                  <span className="px-2 py-0.5 rounded-md bg-violet-50 text-violet-700 text-[10px] font-bold border border-violet-200/70">
+                    {SUBSCRIPTION_TYPES.find((t) => t.id === plan.subscriptionType)?.label || "Core Billing"}
+                  </span>
                   <span className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[10px] font-bold border border-indigo-200/70">
                     {BUSINESS_CATEGORIES.find((c) => c.id === plan.businessCategory)?.label || "All Categories"}
                   </span>
@@ -556,6 +573,9 @@ export function PlansManager({
                   </span>
                   <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-bold">
                     {plan.maxUsers > 0 ? `${plan.maxUsers} users` : "Unlimited users"}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[10px] font-bold border border-emerald-200/70">
+                    {plan.maxUpiMethods > 0 ? `${plan.maxUpiMethods} UPI/Pay` : "Unlimited UPI/Pay"}
                   </span>
                 </div>
               </div>
@@ -781,9 +801,25 @@ export function PlansManager({
                 </button>
               </div>
 
-              {/* Business Category & Invoice Quotas */}
+              {/* Business Category, Subscription Type & Quotas */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-indigo-50/40 border border-indigo-200/60">
-                <div className="sm:col-span-2">
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    Subscription Type
+                  </label>
+                  <select
+                    value={subscriptionType}
+                    onChange={(e) => setSubscriptionType(e.target.value)}
+                    className="w-full h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-900 focus:outline-none focus:border-indigo-500"
+                  >
+                    {SUBSCRIPTION_TYPES.map((st) => (
+                      <option key={st.id} value={st.id}>
+                        {st.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
                   <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
                     Target Business Category
                   </label>
@@ -823,15 +859,27 @@ export function PlansManager({
                     className="w-full h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-900 focus:outline-none focus:border-indigo-500"
                   />
                 </div>
-                <div className="sm:col-span-2">
+                <div>
                   <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                    Max Team Users / Staff (0 = Unlimited)
+                    Max Team Users (0 = Unlimited)
                   </label>
                   <input
                     type="number"
                     min="0"
                     value={maxUsers}
                     onChange={(e) => setMaxUsers(e.target.value)}
+                    className="w-full h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-900 focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                    Max UPI / Pay Methods (0 = Unlim)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={maxUpiMethods}
+                    onChange={(e) => setMaxUpiMethods(e.target.value)}
                     className="w-full h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-900 focus:outline-none focus:border-indigo-500"
                   />
                 </div>

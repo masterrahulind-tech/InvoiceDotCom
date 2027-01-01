@@ -28,7 +28,10 @@ import {
   X,
   Bike,
   FileSpreadsheet,
+  Pencil,
+  Trash2,
 } from "lucide-react";
+import { UpiQrPayModal } from "@/components/UpiQrPayModal";
 
 interface DesktopPrinterInfo {
   name: string;
@@ -145,6 +148,7 @@ interface OutletProfile {
   gstin: string | null;
   address: string | null;
   upiId: string | null;
+  logoUrl: string | null;
 }
 
 interface CouponOption {
@@ -257,6 +261,7 @@ function PosContent() {
     gstin: null,
     address: null,
     upiId: null,
+    logoUrl: null,
   });
 
   // Workspace view state
@@ -282,6 +287,11 @@ function PosContent() {
   const [showAddTable, setShowAddTable] = useState(false);
   const [receipt, setReceipt] = useState<ReceiptSnapshot | null>(null);
   const [showSettledModal, setShowSettledModal] = useState(false);
+  const [upiModalOpen, setUpiModalOpen] = useState(false);
+  const [upiPrintAfter, setUpiPrintAfter] = useState(false);
+  const [configuredMethods, setConfiguredMethods] = useState<
+    Array<{ id: string; type: string; value: string; isDefault: boolean }>
+  >([]);
 
   // Quick Add Item form
   const [quickName, setQuickName] = useState("");
@@ -291,7 +301,8 @@ function PosContent() {
   const [quickFoodType, setQuickFoodType] = useState<"VEG" | "NON_VEG" | "EGG">("VEG");
   const [quickSaving, setQuickSaving] = useState(false);
 
-  // Quick Add Table form
+  // Quick Add / Edit Table form
+  const [editingTableId, setEditingTableId] = useState<string | null>(null);
   const [newTableLabel, setNewTableLabel] = useState("");
   const [newTableSeats, setNewTableSeats] = useState(4);
 
@@ -339,13 +350,14 @@ function PosContent() {
   }, []);
 
   const loadAll = useCallback(async () => {
-    const [menuRes, tblRes, ordRes, closedRes, outletRes, loyRes] = await Promise.all([
+    const [menuRes, tblRes, ordRes, closedRes, outletRes, loyRes, payRes] = await Promise.all([
       fetch("/api/restaurant/menu", { cache: "no-store" }),
       fetch("/api/restaurant/tables", { cache: "no-store" }),
       fetch("/api/restaurant/orders?status=active", { cache: "no-store" }),
       fetch("/api/restaurant/orders?status=SETTLED", { cache: "no-store" }),
       fetch("/api/restaurant/outlet", { cache: "no-store" }),
       fetch("/api/restaurant/loyalty", { cache: "no-store" }),
+      fetch("/api/settings/payment", { cache: "no-store" }),
     ]);
 
     if (menuRes.ok) {
@@ -369,6 +381,19 @@ function PosContent() {
       const l = await loyRes.json();
       setCoupons(l.coupons || []);
     }
+    if (payRes.ok) {
+      const p = await payRes.json();
+      setConfiguredMethods(p.paymentMethods || []);
+      if (p.upiId) {
+        setOutletProfile((prev) => ({
+          businessName: prev?.businessName || p.businessName || "My Restaurant",
+          gstin: prev?.gstin || null,
+          address: prev?.address || null,
+          upiId: p.upiId,
+          logoUrl: prev?.logoUrl || null,
+        }));
+      }
+    }
     if (outletRes.ok) {
       const out = await outletRes.json();
       if (out.profile) {
@@ -377,6 +402,7 @@ function PosContent() {
           gstin: out.profile.gstin,
           address: out.profile.address,
           upiId: out.profile.upiId,
+          logoUrl: out.profile.logoUrl ?? null,
         });
       }
       if (out.settings) {
@@ -657,23 +683,63 @@ function PosContent() {
     }));
   };
 
-  const createNewTab = () => {
-    tabCounterRef.current += 1;
-    const nt = makeTab(tabCounterRef.current);
-    setTabs((prev) => [...prev, nt]);
-    setActiveTabId(nt.tabId);
-    setViewMode("ORDER");
+  const createNewTab = useCallback(
+    (orderType: "DINE_IN" | "TAKEAWAY" | "DELIVERY" = "TAKEAWAY") => {
+      tabCounterRef.current += 1;
+      const nt = makeTab(tabCounterRef.current);
+      nt.orderType = orderType;
+      setTabs((prev) => [...prev, nt]);
+      setActiveTabId(nt.tabId);
+      setViewMode("ORDER");
+    },
+    []
+  );
+
+  const switchChannel = (nextType: "DINE_IN" | "TAKEAWAY" | "DELIVERY") => {
+    if (nextType === activeTab.orderType) return;
+
+    // Preserve active Dine-In table order by switching/spawning a parallel Takeaway/Delivery tab
+    if (activeTab.orderType === "DINE_IN" && activeTab.tableId && nextType !== "DINE_IN") {
+      const existing = tabs.find((t) => t.orderType === nextType);
+      if (existing) {
+        setActiveTabId(existing.tabId);
+      } else {
+        createNewTab(nextType);
+      }
+      setViewMode("ORDER");
+      return;
+    }
+
+    // Preserve active Takeaway/Delivery cart when switching to Dine-In
+    if (activeTab.orderType !== "DINE_IN" && activeTab.cart.length > 0 && nextType === "DINE_IN") {
+      const existingDineIn = tabs.find((t) => t.orderType === "DINE_IN");
+      if (existingDineIn) {
+        setActiveTabId(existingDineIn.tabId);
+        setViewMode(existingDineIn.tableId ? "ORDER" : "TABLES");
+      } else {
+        createNewTab("DINE_IN");
+        setViewMode("TABLES");
+      }
+      return;
+    }
+
+    patchTab(activeTab.tabId, (p) => ({
+      ...p,
+      orderType: nextType,
+      ...(nextType !== "DINE_IN" ? { tableId: "" } : {}),
+    }));
   };
 
   const closeTab = (tabId: string) => {
     setTabs((prev) => {
       if (prev.length === 1) {
-        tabCounterRef.current += 1;
-        const fresh = makeTab(tabCounterRef.current);
+        tabCounterRef.current = 1;
+        const fresh = makeTab(1);
         setActiveTabId(fresh.tabId);
         return [fresh];
       }
       const next = prev.filter((t) => t.tabId !== tabId);
+      tabCounterRef.current = next.reduce((max, t) => Math.max(max, t.num), 0);
       if (activeTabId === tabId) setActiveTabId(next[0].tabId);
       return next;
     });
@@ -707,6 +773,15 @@ function PosContent() {
           }));
         }
         setActiveTabId(existingTab.tabId);
+      } else if (activeTab.orderType !== "DINE_IN" && activeTab.cart.length > 0) {
+        tabCounterRef.current += 1;
+        const nt = makeTab(tabCounterRef.current, tblId);
+        nt.customerName = existingOrder?.customerName || "";
+        nt.customerPhone = existingOrder?.customerPhone || "";
+        nt.cart = pendingCart;
+        skipNextSyncRef.current = true;
+        setTabs((prev) => [...prev, nt]);
+        setActiveTabId(nt.tabId);
       } else {
         skipNextSyncRef.current = true;
         patchTab(activeTab.tabId, (prev) => ({
@@ -721,7 +796,7 @@ function PosContent() {
       setTableSyncStatus(existingOrder ? "saved" : "idle");
       setViewMode("ORDER");
     },
-    [activeOrders, activeTab.tabId, patchTab, tabs]
+    [activeOrders, activeTab.cart.length, activeTab.orderType, activeTab.tabId, patchTab, tabs]
   );
 
   const handleTransferTable = async (toTableId: string) => {
@@ -1080,12 +1155,43 @@ function PosContent() {
       {/* Hidden Thermal Receipt Printable Container */}
       {receipt && (
         <div id="idc-thermal-receipt" className="hidden print:block">
-          <div style={{ textAlign: "center", borderBottom: "1px dashed #222", paddingBottom: 6 }}>
-            <div style={{ fontWeight: 800, fontSize: 15 }}>{outletProfile.businessName}</div>
-            {outletProfile.address && <div style={{ fontSize: 10 }}>{outletProfile.address}</div>}
-            {settings.contactPhone && <div style={{ fontSize: 10 }}>Ph: {settings.contactPhone}</div>}
-            {outletProfile.gstin && <div style={{ fontSize: 10 }}>GSTIN: {outletProfile.gstin}</div>}
-            {settings.fssaiNumber && <div style={{ fontSize: 10 }}>FSSAI: {settings.fssaiNumber}</div>}
+          <div style={{ textAlign: "center", borderBottom: "1px dashed #222", paddingBottom: 8 }}>
+            {outletProfile.logoUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={outletProfile.logoUrl}
+                alt={outletProfile.businessName}
+                style={{
+                  maxHeight: 52,
+                  maxWidth: "75%",
+                  objectFit: "contain",
+                  margin: "0 auto 6px auto",
+                  display: "block",
+                }}
+              />
+            )}
+            <div style={{ fontWeight: 800, fontSize: 15, letterSpacing: "0.02em" }}>
+              {outletProfile.businessName}
+            </div>
+            {outletProfile.address && (
+              <div style={{ fontSize: 10, marginTop: 2, lineHeight: 1.35 }}>
+                {outletProfile.address}
+              </div>
+            )}
+            <div
+              style={{
+                fontSize: 9.5,
+                marginTop: 4,
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                gap: 1,
+              }}
+            >
+              {settings.contactPhone && <div>Ph: {settings.contactPhone}</div>}
+              {outletProfile.gstin && <div>GSTIN: {outletProfile.gstin}</div>}
+              {settings.fssaiNumber && <div>FSSAI: {settings.fssaiNumber}</div>}
+            </div>
           </div>
           <div style={{ padding: "6px 0", borderBottom: "1px dashed #222", fontSize: 10 }}>
             <div>Bill: {receipt.invoiceNo} ({receipt.orderType.replace("_", " ")})</div>
@@ -1137,7 +1243,15 @@ function PosContent() {
           </div>
           <div style={{ textAlign: "center", borderTop: "1px dashed #222", marginTop: 8, paddingTop: 6, fontSize: 10 }}>
             <div>{settings.receiptFooter || "Thank you for dining with us!"}</div>
-            <div style={{ marginTop: 2, fontWeight: 700 }}>Powered by InvoiceDotCom (IDC)</div>
+            <div style={{ marginTop: 4, fontWeight: 700, fontSize: 10 }}>
+              Powered by InvoiceDotCom (IDC)
+            </div>
+            <div style={{ marginTop: 2, fontWeight: 800, fontSize: 10, letterSpacing: "0.08em" }}>
+              SAVERA GRAPHICS
+            </div>
+            <div style={{ fontSize: 8, letterSpacing: "0.06em", marginTop: 1 }}>
+              A SINDHURA GROUP COMPANY
+            </div>
           </div>
           {Array.from({ length: settings.printerExtraLines }).map((_, idx) => (
             <div key={idx} style={{ height: 14 }} />
@@ -1203,7 +1317,7 @@ function PosContent() {
       {/* Main 3-Column Royal Workspace */}
       <div className="flex-1 flex flex-col lg:flex-row min-h-[640px] pb-20 lg:pb-0">
         {/* LEFT VERTICAL ORDER TAB RAIL (horizontal scroll strip on mobile/tablet) */}
-        <aside className="lg:w-[92px] bg-[#fbfaf7] border-b lg:border-b-0 lg:border-r border-[#e6e0d4] p-2.5 flex lg:flex-col items-center justify-between gap-2 overflow-x-auto lg:overflow-x-visible shrink-0 no-scrollbar">
+        <aside className="lg:w-[92px] bg-[#fbfaf7] border-b lg:border-b-0 lg:border-r border-[#e6e0d4] p-2.5 lg:pb-14 flex lg:flex-col items-center gap-2 overflow-x-auto lg:overflow-x-visible shrink-0 no-scrollbar">
           <div className="flex lg:flex-col items-center gap-2 lg:w-full">
             {/* TABLES Toggle Tile */}
             <button
@@ -1253,8 +1367,17 @@ function PosContent() {
                 );
               })}
 
-            {/* Parallel Draft Order Tabs */}
-            {tabs.map((tab) => {
+            {/* Parallel Draft Order Tabs (hide tabs already represented by a running table pill) */}
+            {tabs
+              .filter(
+                (tab) =>
+                  !(
+                    tab.orderType === "DINE_IN" &&
+                    tab.tableId &&
+                    activeOrders.some((o) => o.tableId === tab.tableId)
+                  )
+              )
+              .map((tab) => {
               const isSelected = viewMode === "ORDER" && tab.tabId === activeTab.tabId;
               const liveTotal = getTabTotal(tab);
               return (
@@ -1270,11 +1393,17 @@ function PosContent() {
                       : "bg-white border-[#dfd9cb] hover:border-[#b7ad99]"
                   }`}
                 >
-                  <div className="text-xs font-extrabold text-[#100f23]">#{tab.num}</div>
+                  <div className="text-[10px] font-extrabold text-[#100f23] truncate">
+                    {tab.orderType === "TAKEAWAY"
+                      ? `Take #${tab.num}`
+                      : tab.orderType === "DELIVERY"
+                      ? `Del #${tab.num}`
+                      : `#${tab.num}`}
+                  </div>
                   <div className="text-[10.5px] font-bold text-[#4f28c9] tabular-nums mt-0.5">
                     ₹{liveTotal.toFixed(0)}
                   </div>
-                  {isSelected && (
+                  {isSelected && (tabs.length > 1 || tab.cart.length > 0) && (
                     <button
                       type="button"
                       onClick={(e) => {
@@ -1291,13 +1420,14 @@ function PosContent() {
             })}
           </div>
 
-          {/* Add New Parallel Order Tab */}
+          {/* Add New Parallel Takeaway / Counter Order Tab */}
           <button
-            onClick={createNewTab}
-            title="New Parallel Bill"
-            className="w-[72px] h-10 shrink-0 rounded-2xl border border-dashed border-[#c99b3b] bg-[#f3f0ff] hover:bg-[#faf3e0] text-[#100f23] flex items-center justify-center cursor-pointer transition"
+            onClick={() => createNewTab("TAKEAWAY")}
+            title="New Parallel Takeaway / Counter Bill"
+            className="w-[72px] py-2 shrink-0 rounded-2xl border border-dashed border-[#c99b3b] bg-[#f3f0ff] hover:bg-[#faf3e0] text-[#100f23] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition"
           >
-            <Plus className="w-4.5 h-4.5" />
+            <Plus className="w-4 h-4" />
+            <span className="text-[9px] font-extrabold uppercase tracking-wide">Takeaway</span>
           </button>
         </aside>
 
@@ -1340,32 +1470,82 @@ function PosContent() {
               <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3">
                 {visibleTables.map((t) => {
                   const isOcc = t.status === "OCCUPIED" || t.status === "BILL_PRINTED";
+                  const liveOrd = activeOrders.find((o) => o.tableId === t.id);
+                  const isSelectedTbl =
+                    activeTab.orderType === "DINE_IN" && activeTab.tableId === t.id;
+                  const liveGrand = liveOrd
+                    ? isSelectedTbl
+                      ? combinedSubtotal + combinedTax
+                      : liveOrd.grandTotal
+                    : t.activeOrder?.grandTotal || 0;
+                  const liveItemCount = liveOrd
+                    ? isSelectedTbl
+                      ? sentItems.reduce((s, i) => s + i.qty, 0) +
+                        activeTab.cart.reduce((s, c) => s + c.qty, 0)
+                      : liveOrd.items.reduce((s, i) => s + i.qty, 0)
+                    : 0;
                   return (
                     <button
                       key={t.id}
                       onClick={() => openTableInPos(t.id)}
                       className={`rounded-2xl border p-4 text-left transition cursor-pointer flex flex-col justify-between min-h-[118px] ${
                         isOcc
-                          ? "bg-gradient-to-br from-indigo-50 to-violet-50 border-indigo-400 text-slate-900 shadow-sm ring-1 ring-indigo-500/15"
-                          : "bg-white border-slate-200 hover:border-indigo-400 text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
+                          ? `bg-gradient-to-br from-indigo-50 to-violet-50 border-indigo-400 text-slate-900 shadow-sm ${
+                              isSelectedTbl ? "ring-2 ring-[#4f28c9]" : "ring-1 ring-indigo-500/15"
+                            }`
+                          : `bg-white border-slate-200 hover:border-indigo-400 text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.03)] ${
+                              isSelectedTbl ? "ring-2 ring-[#4f28c9]" : ""
+                            }`
                       }`}
                     >
-                      <div className="flex items-center justify-between">
-                        <span className="font-heading text-base font-extrabold">{t.label}</span>
-                        <span
-                          className={`text-[9.5px] font-bold uppercase px-2 py-0.5 rounded-full ${
-                            isOcc
-                              ? "bg-[#100f23] text-[#f3d893]"
-                              : "bg-emerald-50 text-emerald-700 border border-emerald-200/70"
-                          }`}
-                        >
-                          {isOcc ? "Running" : "Free"}
-                        </span>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-heading text-base font-extrabold truncate">{t.label}</span>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span
+                            className={`text-[9.5px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                              isOcc
+                                ? "bg-[#100f23] text-[#f3d893]"
+                                : "bg-emerald-50 text-emerald-700 border border-emerald-200/70"
+                            }`}
+                          >
+                            {isOcc ? "Running" : "Free"}
+                          </span>
+                          <span
+                            role="button"
+                            tabIndex={0}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setEditingTableId(t.id);
+                              setNewTableLabel(t.label);
+                              setNewTableSeats(t.capacity || 4);
+                              setShowAddTable(true);
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.stopPropagation();
+                                setEditingTableId(t.id);
+                                setNewTableLabel(t.label);
+                                setNewTableSeats(t.capacity || 4);
+                                setShowAddTable(true);
+                              }
+                            }}
+                            title="Edit Table"
+                            className="w-6 h-6 rounded-lg border border-slate-200 bg-white hover:border-[#4f28c9] text-slate-500 hover:text-[#4f28c9] flex items-center justify-center transition"
+                          >
+                            <Pencil className="w-3 h-3" />
+                          </span>
+                        </div>
                       </div>
                       <div className="mt-3">
-                        {isOcc && t.activeOrder ? (
-                          <div className="font-heading text-lg font-extrabold text-indigo-700 tabular-nums">
-                            ₹{t.activeOrder.grandTotal.toFixed(2)}
+                        {isOcc && (liveOrd || t.activeOrder) ? (
+                          <div className="space-y-0.5">
+                            <div className="font-heading text-lg font-extrabold text-indigo-700 tabular-nums">
+                              ₹{liveGrand.toFixed(2)}
+                            </div>
+                            <div className="text-[10.5px] font-semibold text-slate-500">
+                              {liveItemCount} item{liveItemCount === 1 ? "" : "s"}
+                              {liveOrd?.orderNo ? ` · ${liveOrd.orderNo}` : ""}
+                            </div>
                           </div>
                         ) : (
                           <div className="text-xs text-[#7a7468] font-semibold">
@@ -1379,7 +1559,12 @@ function PosContent() {
 
                 {/* Dashed Add Table Tile */}
                 <button
-                  onClick={() => setShowAddTable(true)}
+                  onClick={() => {
+                    setEditingTableId(null);
+                    setNewTableLabel("");
+                    setNewTableSeats(4);
+                    setShowAddTable(true);
+                  }}
                   className="rounded-2xl border-2 border-dashed border-[#c99b3b]/50 bg-white/70 hover:bg-[#f3f0ff] hover:border-[#c99b3b] min-h-[118px] flex flex-col items-center justify-center gap-2 text-[#4f28c9] transition cursor-pointer"
                 >
                   <span className="w-9 h-9 rounded-full border-2 border-[#4f28c9] flex items-center justify-center">
@@ -1629,7 +1814,7 @@ function PosContent() {
                 return (
                   <button
                     key={ch.id}
-                    onClick={() => patchTab(activeTab.tabId, (p) => ({ ...p, orderType: ch.id }))}
+                    onClick={() => switchChannel(ch.id)}
                     className={`h-9 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
                       active
                         ? "bg-white text-[#4f28c9] shadow-xs"
@@ -1788,14 +1973,17 @@ function PosContent() {
                 <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#4f28c9]">
                   Sent to Kitchen · {activeOrderForTable.orderNo}
                 </div>
-                {sentItems.map((it) => (
-                  <div key={it.id} className="flex justify-between text-[11.5px] text-[#322f47]">
-                    <span>{it.qty}× {it.nameSnapshot}</span>
-                    <span className="font-bold tabular-nums">
-                      ₹{(it.qty * it.unitPrice).toFixed(0)}
-                    </span>
-                  </div>
-                ))}
+                {sentItems.map((it) => {
+                  const inclTotal = it.qty * it.unitPrice * (1 + it.taxRate / 100);
+                  return (
+                    <div key={it.id} className="flex justify-between text-[11.5px] text-[#322f47]">
+                      <span>{it.qty}× {it.nameSnapshot}</span>
+                      <span className="font-bold tabular-nums">
+                        ₹{inclTotal.toFixed(2)}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
             )}
 
@@ -1807,14 +1995,17 @@ function PosContent() {
                   <p className="text-xs font-semibold">Add items from menu to start the bill.</p>
                 </div>
               ) : (
-                activeTab.cart.map((c) => (
+                activeTab.cart.map((c) => {
+                  const lineInclTotal = c.qty * c.unitPrice * (1 + c.taxRate / 100);
+                  return (
                   <div key={c.menuItemId} className="py-2.5 space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0 flex-1">
                         <div className="text-xs font-bold text-[#100f23] truncate">{c.name}</div>
-                        {c.taxRate > 0 && (
-                          <div className="text-[10px] text-[#7a7468]">GST {c.taxRate}%</div>
-                        )}
+                        <div className="text-[10px] text-[#7a7468]">
+                          Base ₹{(c.qty * c.unitPrice).toFixed(2)}
+                          {c.taxRate > 0 ? ` + ${c.taxRate}% GST` : ""}
+                        </div>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
                         <div className="flex items-center border border-[#dfd9cb] rounded-lg bg-[#fbfaf7]">
@@ -1834,8 +2025,8 @@ function PosContent() {
                             <Plus className="w-3 h-3" />
                           </button>
                         </div>
-                        <span className="w-12 text-right text-xs font-extrabold text-[#100f23] tabular-nums">
-                          ₹{(c.qty * c.unitPrice).toFixed(0)}
+                        <span className="w-16 text-right text-xs font-extrabold text-[#100f23] tabular-nums">
+                          ₹{lineInclTotal.toFixed(2)}
                         </span>
                         <button
                           onClick={() =>
@@ -1865,7 +2056,8 @@ function PosContent() {
                       className="w-full h-7 px-2.5 rounded-lg border border-dashed border-[#e6e0d4] bg-[#fbfaf7] text-[10.5px] text-[#322f47] placeholder:text-[#b7ad99] focus:border-[#4f28c9] focus:outline-none"
                     />
                   </div>
-                ))
+                  );
+                })
               )}
             </div>
           </div>
@@ -2043,17 +2235,59 @@ function PosContent() {
               </div>
             )}
 
+            {/* Configured Payment Hint (UPI / Card / Gateway from Payment Settings) */}
+            {activeTab.paymentMode === "upi" && (
+              <div className="flex items-center justify-between text-[10.5px] px-2.5 py-1.5 rounded-lg bg-indigo-50/70 border border-indigo-200/70 text-[#4f28c9]">
+                <span className="font-bold truncate">
+                  {outletProfile?.upiId
+                    ? `UPI QR: ${outletProfile.upiId}`
+                    : "No UPI ID set yet"}
+                </span>
+                <Link href="/settings/payment" className="font-extrabold underline shrink-0 ml-2">
+                  {outletProfile?.upiId ? "Change" : "Set UPI →"}
+                </Link>
+              </div>
+            )}
+            {activeTab.paymentMode === "card" &&
+              configuredMethods.some((m) => m.type === "CARD_TERMINAL") && (
+                <div className="text-[10.5px] px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-600 font-semibold truncate">
+                  Terminal: {configuredMethods.find((m) => m.type === "CARD_TERMINAL")?.value}
+                </div>
+              )}
+
             {/* Dual Royal Primary Buttons */}
             <div className="grid grid-cols-2 gap-2.5">
               <button
-                onClick={() => handleSettle(false)}
+                onClick={() => {
+                  const splitUpiVal = Number(activeTab.splitUpi) || 0;
+                  if (
+                    activeTab.paymentMode === "upi" ||
+                    (activeTab.paymentMode === "split" && splitUpiVal > 0)
+                  ) {
+                    setUpiPrintAfter(false);
+                    setUpiModalOpen(true);
+                    return;
+                  }
+                  void handleSettle(false);
+                }}
                 disabled={busy || (activeTab.cart.length === 0 && !activeOrderForTable)}
                 className="h-11 rounded-xl border border-[#100f23] bg-white hover:bg-[#f3f0e9] text-[#100f23] text-xs font-extrabold flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer transition"
               >
                 <Check className="w-3.5 h-3.5" /> Bill ₹{finalTotal.toFixed(0)}
               </button>
               <button
-                onClick={() => handleSettle(true)}
+                onClick={() => {
+                  const splitUpiVal = Number(activeTab.splitUpi) || 0;
+                  if (
+                    activeTab.paymentMode === "upi" ||
+                    (activeTab.paymentMode === "split" && splitUpiVal > 0)
+                  ) {
+                    setUpiPrintAfter(true);
+                    setUpiModalOpen(true);
+                    return;
+                  }
+                  void handleSettle(true);
+                }}
                 disabled={busy || (activeTab.cart.length === 0 && !activeOrderForTable)}
                 className="h-11 rounded-xl bg-gradient-to-r from-[#161332] via-[#3f229e] to-[#4f28c9] hover:opacity-95 text-[#f7e3ab] text-xs font-extrabold flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer shadow-lg shadow-[#4f28c9]/20 transition"
               >
@@ -2227,22 +2461,53 @@ function PosContent() {
         </div>
       )}
 
-      {/* QUICK ADD TABLE MODAL */}
+      {/* QUICK ADD / EDIT TABLE MODAL */}
       {showAddTable && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
             className="fixed inset-0 bg-[#100f23]/40 backdrop-blur-xs"
-            onClick={() => setShowAddTable(false)}
+            onClick={() => {
+              setShowAddTable(false);
+              setEditingTableId(null);
+            }}
           />
           <form
-            onSubmit={handleQuickAddTable}
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!editingTableId) {
+                await handleQuickAddTable(e);
+                return;
+              }
+              const res = await fetch("/api/restaurant/tables", {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  id: editingTableId,
+                  label: newTableLabel.trim(),
+                  capacity: newTableSeats,
+                }),
+              });
+              if (res.ok) {
+                setShowAddTable(false);
+                setEditingTableId(null);
+                setNewTableLabel("");
+                setNewTableSeats(4);
+                await loadAll();
+                notify("Table updated!");
+              }
+            }}
             className="relative z-10 w-full max-w-sm bg-white rounded-3xl p-6 shadow-2xl border border-[#e6e0d4] space-y-4"
           >
             <div className="flex items-center justify-between">
-              <h2 className="font-heading text-lg font-extrabold text-[#100f23]">Add Table</h2>
+              <h2 className="font-heading text-lg font-extrabold text-[#100f23]">
+                {editingTableId ? "Edit Table" : "Add Table"}
+              </h2>
               <button
                 type="button"
-                onClick={() => setShowAddTable(false)}
+                onClick={() => {
+                  setShowAddTable(false);
+                  setEditingTableId(null);
+                }}
                 className="text-[#7a7468] cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -2270,12 +2535,34 @@ function PosContent() {
                 className="w-full h-10 px-3 rounded-xl border border-[#dfd9cb] text-sm font-semibold focus:border-[#4f28c9] focus:outline-none"
               />
             </div>
-            <button
-              type="submit"
-              className="w-full h-11 rounded-xl bg-[#100f23] text-[#f3d893] text-sm font-extrabold cursor-pointer"
-            >
-              Create Table
-            </button>
+            <div className="flex items-center gap-2">
+              {editingTableId &&
+                tables.find((t) => t.id === editingTableId)?.status === "FREE" && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const res = await fetch(`/api/restaurant/tables?id=${editingTableId}`, {
+                        method: "DELETE",
+                      });
+                      if (res.ok) {
+                        setShowAddTable(false);
+                        setEditingTableId(null);
+                        await loadAll();
+                        notify("Table deleted");
+                      }
+                    }}
+                    className="h-11 px-3.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" /> Delete
+                  </button>
+                )}
+              <button
+                type="submit"
+                className="flex-1 h-11 rounded-xl bg-[#100f23] text-[#f3d893] text-sm font-extrabold cursor-pointer"
+              >
+                {editingTableId ? "Save Changes" : "Create Table"}
+              </button>
+            </div>
           </form>
         </div>
       )}
@@ -2481,6 +2768,16 @@ function PosContent() {
                   </button>
                 </div>
               </div>
+
+              <div className="pt-3 border-t border-[#e6e0d4]">
+                <Link
+                  href="/settings/payment"
+                  onClick={() => setShowPrinterDrawer(false)}
+                  className="w-full h-10 rounded-xl border border-[#dfd9cb] bg-[#fbfaf7] hover:border-[#4f28c9] text-[#4f28c9] text-xs font-extrabold flex items-center justify-center gap-1.5 transition"
+                >
+                  Manage UPI QR &amp; Payment Methods →
+                </Link>
+              </div>
             </div>
 
             <div className="p-5 border-t border-[#e6e0d4] flex items-center justify-end gap-2.5 bg-[#fbfaf7]">
@@ -2631,6 +2928,38 @@ function PosContent() {
           </div>
         </div>
       )}
+      <UpiQrPayModal
+        open={upiModalOpen}
+        onClose={() => setUpiModalOpen(false)}
+        amount={
+          activeTab.paymentMode === "split"
+            ? Math.max(0, Number(activeTab.splitUpi) || 0)
+            : finalTotal
+        }
+        upiId={
+          outletProfile?.upiId ||
+          configuredMethods.find((m) => m.type === "UPI")?.value ||
+          ""
+        }
+        businessName={outletProfile?.businessName || "InvoiceDotCom"}
+        referenceLabel={
+          activeOrderForTable?.orderNo ||
+          (activeTab.tableId
+            ? tables.find((t) => t.id === activeTab.tableId)?.label || "Table Order"
+            : activeTab.orderType)
+        }
+        paymentLink={configuredMethods.find((m) => m.type === "PAYMENT_LINK")?.value || null}
+        confirmLabel={
+          upiPrintAfter
+            ? "Payment Verified · Generate & Print Bill"
+            : "Payment Verified · Generate Bill"
+        }
+        onConfirm={async (utr) => {
+          setUpiModalOpen(false);
+          if (utr) notify(`UPI Ref ${utr} verified`);
+          await handleSettle(upiPrintAfter);
+        }}
+      />
     </div>
   );
 }

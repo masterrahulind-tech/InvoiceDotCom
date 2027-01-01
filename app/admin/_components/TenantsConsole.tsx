@@ -67,6 +67,7 @@ export interface TenantItem {
     customInvoiceLimitMonthly?: number | null;
     customInvoiceLimitYearly?: number | null;
     customMaxUsers?: number | null;
+    customMaxUpiMethods?: number | null;
   } | null;
   counts: {
     invoices: number;
@@ -156,6 +157,14 @@ export function TenantsConsole({
       ? String(activeTenant.subscription.customMaxUsers)
       : ""
   );
+  const [draftCustomMaxUpi, setDraftCustomMaxUpi] = useState<string>(
+    activeTenant?.subscription?.customMaxUpiMethods != null
+      ? String(activeTenant.subscription.customMaxUpiMethods)
+      : ""
+  );
+  const [draftVertical, setDraftVertical] = useState<string>(
+    activeTenant?.vertical ?? "other"
+  );
   const [drawerTab, setDrawerTab] = useState<"overview" | "services" | "telemetry">("overview");
   const [telemetryLoading, setTelemetryLoading] = useState(false);
   const [telemetryLogs, setTelemetryLogs] = useState<
@@ -198,6 +207,12 @@ export function TenantsConsole({
         ? String(tenant.subscription.customMaxUsers)
         : ""
     );
+    setDraftCustomMaxUpi(
+      tenant.subscription?.customMaxUpiMethods != null
+        ? String(tenant.subscription.customMaxUpiMethods)
+        : ""
+    );
+    setDraftVertical(tenant.vertical || "other");
     setTelemetryLoading(true);
     fetch(`/api/admin/tenants/${tenant.id}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
@@ -410,6 +425,7 @@ export function TenantsConsole({
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          vertical: draftVertical,
           subscription: {
             planId: draftPlanId || null,
             status: draftSubStatus,
@@ -423,6 +439,8 @@ export function TenantsConsole({
               draftCustomYearLimit.trim() === "" ? null : Math.max(0, Math.round(Number(draftCustomYearLimit) || 0)),
             customMaxUsers:
               draftCustomMaxUsers.trim() === "" ? null : Math.max(0, Math.round(Number(draftCustomMaxUsers) || 0)),
+            customMaxUpiMethods:
+              draftCustomMaxUpi.trim() === "" ? null : Math.max(0, Math.round(Number(draftCustomMaxUpi) || 0)),
           },
         }),
       });
@@ -922,7 +940,7 @@ export function TenantsConsole({
                     <strong>{activeTenant.businessName}</strong>. Leave quota fields blank to inherit
                     from the assigned plan.
                   </div>
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     <div>
                       <label className="block text-[10.5px] font-bold text-slate-600 mb-1">
                         Inv / Month
@@ -962,6 +980,39 @@ export function TenantsConsole({
                         className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-900 focus:outline-none focus:border-indigo-500"
                       />
                     </div>
+                    <div>
+                      <label className="block text-[10.5px] font-bold text-slate-600 mb-1">
+                        Max UPI/Pay
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        placeholder="Plan default"
+                        value={draftCustomMaxUpi}
+                        onChange={(e) => setDraftCustomMaxUpi(e.target.value)}
+                        className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-900 focus:outline-none focus:border-indigo-500"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-[10.5px] font-bold text-slate-600 mb-1">
+                      Business Industry / Vertical (Admin Override)
+                    </label>
+                    <select
+                      value={draftVertical}
+                      onChange={(e) => setDraftVertical(e.target.value)}
+                      className="w-full h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-900 focus:outline-none focus:border-indigo-500"
+                    >
+                      <option value="restaurant">Restaurant / F&amp;B (POS)</option>
+                      <option value="retail">Retail / Shop</option>
+                      <option value="wholesale">Wholesale</option>
+                      <option value="healthcare">Healthcare / Pharmacy</option>
+                      <option value="freelance">Freelance / Services</option>
+                      <option value="school">School / Education</option>
+                      <option value="logistics">Logistics / Transport</option>
+                      <option value="tech">Technology</option>
+                      <option value="other">Other</option>
+                    </select>
                   </div>
                   <div className="space-y-2">
                     {PLATFORM_SERVICES.map((srv) => {
