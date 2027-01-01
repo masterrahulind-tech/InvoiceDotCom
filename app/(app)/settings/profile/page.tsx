@@ -12,8 +12,9 @@ export default function ProfileSettingsPage() {
 
   const [isLocked, setIsLocked] = useState(true);
 
+  const [profileId, setProfileId] = useState<string | null>(null);
   // Form state
-  const [businessType, setBusinessType] = useState<"individual" | "registered">("individual");
+  const [businessType, setBusinessType] = useState<string>("individual");
   const [businessName, setBusinessName] = useState("");
   const [vertical, setVertical] = useState("");
 
@@ -81,6 +82,7 @@ export default function ProfileSettingsPage() {
         const data = await res.json();
         if (data.profiles && data.profiles.length > 0) {
           const profile = data.profiles[0];
+          setProfileId(profile.id || null);
           setBusinessType(profile.businessType || "individual");
           setBusinessName(profile.businessName || "");
           setVertical(profile.vertical || "");
@@ -89,7 +91,9 @@ export default function ProfileSettingsPage() {
           setGstin(profile.gstin || "");
           setPan(profile.pan || "");
           setLogoUrl(profile.logoUrl || "");
-          if (profile.paymentMethods?.length > 0) {
+          if (profile.upiId) {
+            setUpiId(profile.upiId);
+          } else if (profile.paymentMethods?.length > 0) {
             const pm = profile.paymentMethods.find((p: { isDefault: boolean }) => p.isDefault) || profile.paymentMethods[0];
             setUpiId(pm.value);
           }
@@ -110,25 +114,42 @@ export default function ProfileSettingsPage() {
     setLoading(true);
 
     try {
-      const res = await fetch("/api/business-profiles", {
-        method: "POST", // Upserts the profile
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          businessProfile: {
-            businessName,
-            businessType,
-            vertical,
-            country,
-            currency,
-            gstin: gstin || null,
-            pan: pan || null,
-            logoUrl: logoUrl || null,
-          },
-          paymentMethod: upiId
-            ? { type: "upi", value: upiId, isDefault: true }
-            : undefined,
-        }),
-      });
+      const res = profileId
+        ? await fetch("/api/business-profiles", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              id: profileId,
+              businessName,
+              businessType,
+              country,
+              currency,
+              gstin: gstin || null,
+              pan: pan || null,
+              upiId: upiId || null,
+              logoUrl: logoUrl || null,
+            }),
+          })
+        : await fetch("/api/business-profiles", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              businessProfile: {
+                businessName,
+                businessType,
+                vertical,
+                country,
+                currency,
+                gstin: gstin || null,
+                pan: pan || null,
+                upiId: upiId || null,
+                logoUrl: logoUrl || null,
+              },
+              paymentMethod: upiId
+                ? { type: "upi", value: upiId, isDefault: true }
+                : undefined,
+            }),
+          });
 
       const data = await res.json();
 
@@ -214,6 +235,8 @@ export default function ProfileSettingsPage() {
                 <option value="freelance">Freelance / Services</option>
                 <option value="school">School / Education</option>
                 <option value="restaurant">Restaurant / F&amp;B</option>
+                <option value="realestate">Real Estate &amp; Property</option>
+                <option value="real_estate">Real Estate &amp; Property</option>
                 <option value="logistics">Logistics / Transport</option>
                 <option value="healthcare">Healthcare</option>
                 <option value="tech">Technology</option>
@@ -375,6 +398,8 @@ export default function ProfileSettingsPage() {
                 <option value="freelance">Freelance / Services</option>
                 <option value="school">School / Education</option>
                 <option value="restaurant">Restaurant / F&amp;B</option>
+                <option value="realestate">Real Estate &amp; Property</option>
+                <option value="real_estate">Real Estate &amp; Property</option>
                 <option value="logistics">Logistics / Transport</option>
                 <option value="healthcare">Healthcare</option>
                 <option value="tech">Technology</option>

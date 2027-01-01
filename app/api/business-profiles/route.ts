@@ -55,6 +55,8 @@ export async function POST(request: NextRequest) {
           taxSystem: profileData.taxSystem || "GST",
           gstin: profileData.gstin || null,
           pan: profileData.pan || null,
+          upiId: profileData.upiId || null,
+          logoUrl: profileData.logoUrl || null,
         },
       });
 

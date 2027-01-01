@@ -71,17 +71,12 @@ export default function ResourcesIndexPage() {
       <header className="sticky top-0 z-40 w-full bg-white/95 backdrop-blur-md border-b border-slate-200">
         <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 h-16 flex items-center justify-between gap-3">
           <Link href="/" className="inline-flex items-center gap-2.5 shrink-0">
-            <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#6730e3] to-[#2563eb] flex items-center justify-center shadow-md shadow-indigo-500/20">
-              <Receipt className="w-[18px] h-[18px] text-white" />
-            </span>
-            <span className="flex flex-col leading-none">
-              <span className="text-[17px] font-extrabold text-slate-900 tracking-tight">
-                Invoice<span className="font-normal text-[#6730e3]">DotCom</span>
-              </span>
-              <span className="mt-0.5 text-[9.5px] font-bold uppercase tracking-[0.12em] text-slate-400">
-                IDC Resources
-              </span>
-            </span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/invoicedotcom-logo.png"
+              alt="InvoiceDotCom — Bill, Manage, Grow"
+              className="h-9 w-auto object-contain"
+            />
           </Link>
 
           <div className="flex items-center gap-2 sm:gap-3">

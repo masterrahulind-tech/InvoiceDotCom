@@ -20,7 +20,6 @@ const REALESTATE_MANIFEST: VerticalModuleManifest = {
     { name: "Dashboard", href: "/dashboard", iconKey: "dashboard" },
     { name: "Properties", href: "/properties", iconKey: "properties" },
     { name: "Leads & Customers", href: "/parties", iconKey: "parties" },
-    { name: "Inventory", href: "/inventory", iconKey: "inventory" },
     { name: "Invoices", href: "/invoices", iconKey: "invoices" },
     { name: "Expenses", href: "/expenses", iconKey: "expenses" },
     { name: "Transactions", href: "/transactions", iconKey: "transactions" },

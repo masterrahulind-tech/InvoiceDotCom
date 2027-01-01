@@ -681,3 +681,33 @@ model RealtimeLiveFeed {
 
   @@map("realtime_live_feed")
 }
+
+model VisitorLead {
+  id             String   @id @default(uuid())
+  visitorKey     String   @unique
+  ipAddress      String?
+  deviceName     String?
+  browser        String?
+  os             String?
+  userAgent      String?
+  city           String?
+  region         String?
+  country        String?
+  latitude       Float?
+  longitude      Float?
+  locationSource String?
+  pagePath       String?
+  referrer       String?
+  name           String?
+  phone          String?
+  email          String?
+  businessName   String?
+  leadStatus     String   @default("VISITOR") // VISITOR | LEAD | CONTACTED | CONVERTED
+  notes          String?
+  visitCount     Int      @default(1)
+  firstSeenAt    DateTime @default(now())
+  lastSeenAt     DateTime @default(now())
+
+  @@index([leadStatus, lastSeenAt])
+  @@index([ipAddress])
+}

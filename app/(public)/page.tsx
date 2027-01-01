@@ -102,7 +102,7 @@ const LANDING_JSON_LD = {
         "@type": "Offer",
         price: "0",
         priceCurrency: "INR",
-        description: "Free Forever starter plan for small businesses",
+        description: "Free Forever starter plan for freelancers, growing shops, and enterprises",
       },
       featureList: [
         "GST-compliant invoice generation (CGST, SGST, IGST, cess, HSN/SAC)",

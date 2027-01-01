@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { VisitorTracker } from "@/components/VisitorTracker";
 import {
   SITE_BRAND_COLORS,
   SITE_DESCRIPTION,
@@ -32,6 +33,11 @@ export const metadata: Metadata = {
   category: "Business Software",
   alternates: {
     canonical: "/",
+  },
+  icons: {
+    icon: "/favicon.png",
+    shortcut: "/favicon.png",
+    apple: "/apple-icon.png",
   },
   openGraph: {
     type: "website",
@@ -92,6 +98,7 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-full flex flex-col font-sans bg-surface text-on-surface">
+        <VisitorTracker />
         {children}
       </body>
     </html>

@@ -21,6 +21,7 @@ import {
   UtensilsCrossed,
   Eye,
   EyeOff,
+  Users,
 } from "lucide-react";
 import { AdminLogoutButton } from "./AdminLogoutButton";
 import { AdminToastProvider } from "./AdminToast";
@@ -70,6 +71,11 @@ const ROUTE_META: Record<string, { title: string; subtitle: string; breadcrumb: 
     subtitle: "Category change requests, audit feed, renewal alerts & promo coupons",
     breadcrumb: "Operations",
   },
+  "/admin/visitors": {
+    title: "Visitors & Leads",
+    subtitle: "Track live visitor IPs, devices, locations, and outreach leads",
+    breadcrumb: "Visitors & Leads",
+  },
 };
 
 export function AdminShell({ adminUser, counts, children }: AdminShellProps) {
@@ -105,6 +111,8 @@ export function AdminShell({ adminUser, counts, children }: AdminShellProps) {
       ? ROUTE_META["/admin/notifications"]
       : pathname.startsWith("/admin/operations")
       ? ROUTE_META["/admin/operations"]
+      : pathname.startsWith("/admin/visitors")
+      ? ROUTE_META["/admin/visitors"]
       : ROUTE_META["/admin"]);
 
   const initials = (adminUser.name || "SA")
@@ -173,6 +181,11 @@ export function AdminShell({ adminUser, counts, children }: AdminShellProps) {
           href: "/admin/operations",
           icon: Zap,
         },
+        {
+          name: "Visitors & Leads",
+          href: "/admin/visitors",
+          icon: Users,
+        },
       ],
     },
   ];
@@ -194,17 +207,23 @@ export function AdminShell({ adminUser, counts, children }: AdminShellProps) {
           <Link
             href="/admin"
             onClick={() => isMobile && setMobileOpen(false)}
-            className="flex items-center gap-3 min-w-0 group"
+            className="flex items-center gap-2.5 min-w-0 group"
           >
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-500 via-indigo-500 to-blue-500 flex items-center justify-center shadow-lg shadow-indigo-500/30 shrink-0 ring-1 ring-white/20">
-              <Receipt className="w-[18px] h-[18px] text-white" />
-            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/favicon.png"
+              alt="InvoiceDotCom"
+              className="w-8 h-8 object-contain shrink-0"
+            />
             {!isSlim && (
               <div className="min-w-0">
-                <div className="text-[15px] font-extrabold tracking-tight text-white leading-none truncate">
-                  Invoice<span className="font-normal text-indigo-300">DotCom</span>
-                </div>
-                <div className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-emerald-300/90">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/invoicedotcom-logo.png"
+                  alt="InvoiceDotCom"
+                  className="h-7 w-auto object-contain brightness-0 invert"
+                />
+                <div className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-emerald-300/90">
                   <ShieldCheck className="w-3 h-3" /> Super Admin
                 </div>
               </div>

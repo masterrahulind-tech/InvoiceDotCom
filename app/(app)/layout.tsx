@@ -260,29 +260,12 @@ export default function AppLayout({
             {/* Brand + Active Business Pill */}
             <div className="flex items-center gap-4 min-w-0">
               <Link href="/dashboard" className="flex items-center gap-2.5 shrink-0 group">
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#6730e3] via-indigo-600 to-[#2563eb] flex items-center justify-center shadow-lg shadow-indigo-500/25 ring-1 ring-white/25 transition-transform group-hover:scale-105">
-                  {isRestaurant ? (
-                    <UtensilsCrossed className="w-[18px] h-[18px] text-white" />
-                  ) : (
-                    <Receipt className="w-[18px] h-[18px] text-white" />
-                  )}
-                </div>
-                <div className="hidden sm:flex flex-col">
-                  <span
-                    className="text-[17px] font-extrabold text-slate-900 tracking-tight leading-none"
-                    style={{ fontFamily: "var(--font-montserrat), Montserrat, sans-serif" }}
-                  >
-                    Invoice<span className="font-normal text-[#6730e3]">DotCom</span>
-                  </span>
-                  <span className="mt-1 inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.06em] whitespace-nowrap">
-                    <span className="px-1.5 py-0.5 rounded bg-gradient-to-r from-[#6730e3] to-[#2563eb] text-white font-extrabold leading-none shadow-xs">
-                      IDC
-                    </span>
-                    <span className="text-slate-500">
-                      {isRestaurant ? "Restaurant OS" : "Business Suite"}
-                    </span>
-                  </span>
-                </div>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/invoicedotcom-logo.png"
+                  alt="InvoiceDotCom — Bill, Manage, Grow"
+                  className="h-9 sm:h-10 w-auto object-contain transition-transform group-hover:scale-[1.02]"
+                />
               </Link>
 
               {/* Active Business Pill */}

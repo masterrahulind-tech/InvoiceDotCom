@@ -307,6 +307,15 @@ export function DashboardView() {
           { label: "Reports", sub: "Profit & top dishes", icon: FileSpreadsheet, href: "/restaurant/reports", iconCls: "bg-blue-50 text-blue-700", hoverBorder: "hover:border-blue-300" },
           { label: "Outlet & Staff", sub: "Info, FSSAI & roles", icon: Utensils, href: "/restaurant/outlet", iconCls: "bg-[#faf8f4] text-[#100f23]", hoverBorder: "hover:border-[#c99b3b]" },
         ]
+      : profile.vertical === "realestate"
+      ? [
+          { label: "Add Property", sub: "Plot, flat or unit", icon: Building2, href: "/properties/new", iconCls: "bg-indigo-50 text-[#6730e3]", hoverBorder: "hover:border-indigo-300" },
+          { label: "Properties", sub: "Listings & status", icon: LayoutGrid, href: "/properties", iconCls: "bg-blue-50 text-blue-600", hoverBorder: "hover:border-blue-300" },
+          { label: "Leads & Clients", sub: "Buyers & tenants", icon: Users, href: "/parties", iconCls: "bg-emerald-50 text-emerald-600", hoverBorder: "hover:border-emerald-300" },
+          { label: "New Invoice", sub: "Rent, booking & GST", icon: Receipt, href: "/invoices/new?clear=true", iconCls: "bg-violet-50 text-[#6730e3]", hoverBorder: "hover:border-violet-300" },
+          { label: "Transactions", sub: "Bookings & receipts", icon: CreditCard, href: "/transactions", iconCls: "bg-amber-50 text-amber-600", hoverBorder: "hover:border-amber-300" },
+          { label: "Commissions", sub: "Broker payouts", icon: IndianRupee, href: "/commissions", iconCls: "bg-rose-50 text-rose-600", hoverBorder: "hover:border-rose-300" },
+        ]
       : [
           { label: "New Invoice", sub: "GST & UPI QR", icon: Receipt, href: "/invoices/new?clear=true", iconCls: "bg-violet-50 text-[#6730e3]", hoverBorder: "hover:border-violet-300" },
           { label: "Add Party", sub: "Customer / Supplier", icon: Users, href: "/parties", iconCls: "bg-blue-50 text-blue-600", hoverBorder: "hover:border-blue-300" },
@@ -456,22 +465,30 @@ export function DashboardView() {
                   <Plus className="w-4 h-4 text-[#6730e3]" /> New Invoice
                 </Link>
                 <Link
-                  href="/inventory"
+                  href={profile.vertical === "realestate" ? "/properties" : "/inventory"}
                   className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#7c3aed] to-[#0ea5e9] hover:opacity-95 text-white text-xs sm:text-sm font-bold shadow-lg transition-all active:scale-[0.98]"
                 >
-                  <Package className="w-4 h-4" /> {meta.itemLabel}
+                  {profile.vertical === "realestate" ? (
+                    <>
+                      <Building2 className="w-4 h-4" /> Properties
+                    </>
+                  ) : (
+                    <>
+                      <Package className="w-4 h-4" /> {meta.itemLabel}
+                    </>
+                  )}
                 </Link>
                 <Link
                   href="/parties"
                   className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white text-xs sm:text-sm font-semibold transition-all"
                 >
-                  <Users className="w-4 h-4" /> Parties
+                  <Users className="w-4 h-4" /> {profile.vertical === "realestate" ? "Leads & Clients" : "Parties"}
                 </Link>
                 <Link
-                  href="/reports/gst"
+                  href={profile.vertical === "realestate" ? "/commissions" : "/reports/gst"}
                   className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/15 border border-white/15 text-indigo-100 hover:text-white text-xs sm:text-sm font-semibold transition-all"
                 >
-                  <BarChart3 className="w-4 h-4" /> Reports
+                  <BarChart3 className="w-4 h-4" /> {profile.vertical === "realestate" ? "Commissions" : "Reports"}
                 </Link>
               </>
             )}
@@ -519,16 +536,16 @@ export function DashboardView() {
               ) : (
                 <>
                   <Link
-                    href="/inventory"
+                    href={profile.vertical === "realestate" ? "/properties/new" : "/inventory"}
                     className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:border-indigo-300 text-xs font-bold text-slate-700"
                   >
-                    1. Add {meta.itemLabel}
+                    1. {profile.vertical === "realestate" ? "Add Property" : `Add ${meta.itemLabel}`}
                   </Link>
                   <Link
                     href="/parties"
                     className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:border-indigo-300 text-xs font-bold text-slate-700"
                   >
-                    2. Add Party
+                    2. {profile.vertical === "realestate" ? "Add Lead / Client" : "Add Party"}
                   </Link>
                   <Link
                     href="/invoices/new?clear=true"
@@ -610,26 +627,37 @@ export function DashboardView() {
         />
 
         <KpiCard
-          label={`Total ${meta.itemLabel}`}
+          label={profile.vertical === "realestate" ? "Properties & Listings" : `Total ${meta.itemLabel}`}
           value={stats.totalItems.toString()}
-          icon={<Package className="w-5 h-5" />}
+          icon={profile.vertical === "realestate" ? <Building2 className="w-5 h-5" /> : <Package className="w-5 h-5" />}
           iconBg="#e0f2fe"
           iconColor="#0284c7"
           borderHover="#0284c7"
-          href="/inventory"
+          href={profile.vertical === "realestate" ? "/properties" : "/inventory"}
           sub={
-            <>
-              <span className="text-xs font-medium text-slate-500">
-                Stock value: {fmtMoney(stats.totalStockValue, currency)}
-              </span>
-              <span
-                className={`text-xs font-bold ${
-                  stats.lowStockCount > 0 ? "text-rose-600" : "text-emerald-600"
-                }`}
-              >
-                {stats.lowStockCount > 0 ? `${stats.lowStockCount} low stock` : "Stock healthy"}
-              </span>
-            </>
+            profile.vertical === "realestate" ? (
+              <>
+                <span className="text-xs font-medium text-slate-500">
+                  Active listings &amp; units
+                </span>
+                <span className="text-xs font-bold text-sky-700 inline-flex items-center gap-0.5">
+                  Properties <ArrowUpRight className="w-3.5 h-3.5" />
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="text-xs font-medium text-slate-500">
+                  Stock value: {fmtMoney(stats.totalStockValue, currency)}
+                </span>
+                <span
+                  className={`text-xs font-bold ${
+                    stats.lowStockCount > 0 ? "text-rose-600" : "text-emerald-600"
+                  }`}
+                >
+                  {stats.lowStockCount > 0 ? `${stats.lowStockCount} low stock` : "Stock healthy"}
+                </span>
+              </>
+            )
           }
         />
 
