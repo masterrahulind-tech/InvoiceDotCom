@@ -51,7 +51,7 @@ const LANDING_JSON_LD = {
       url: SITE_URL,
       logo: {
         "@type": "ImageObject",
-        url: `${SITE_URL}/opengraph-image`,
+        url: `${SITE_URL}/og-image.png`,
       },
       description: SITE_DESCRIPTION,
       email: SITE_CONTACT.email,

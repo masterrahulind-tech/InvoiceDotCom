@@ -41,7 +41,7 @@ export const metadata: Metadata = {
     description: `Meet ${SITE_FULL_NAME} (${SITE_PARENT_NAME}) — modern GST billing, invoicing, inventory, and party ledger software built for Indian businesses.`,
     images: [
       {
-        url: "/opengraph-image",
+        url: "/og-image.png",
         width: 1200,
         height: 630,
         alt: `About ${SITE_FULL_NAME}`,
