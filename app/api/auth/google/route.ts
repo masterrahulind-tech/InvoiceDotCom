@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
       : "/dashboard";
 
   if (!clientId || !clientSecret) {
-    const loginUrl = new URL("/login", origin);
+    const loginUrl = new URL(safeRedirect === "/admin" ? "/super-admin" : "/login", origin);
     loginUrl.searchParams.set("error", "google_not_configured");
     return NextResponse.redirect(loginUrl);
   }

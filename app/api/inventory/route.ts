@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getActiveBusinessContext } from "@/lib/auth";
+import { checkServiceAccess } from "@/lib/server-entitlements";
 import { prisma } from "@/lib/prisma";
 import { BulkItemImportSchema } from "@/lib/validators/item";
 
@@ -10,6 +11,13 @@ export async function GET(req: Request) {
     const ctx = await getActiveBusinessContext();
     if (!ctx) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const access = await checkServiceAccess(ctx.activeProfileId, "inventory");
+    if (!access.allowed) {
+      return NextResponse.json(
+        { error: `Inventory module is locked on your ${access.planName} plan.`, code: "SERVICE_RESTRICTED" },
+        { status: 403 }
+      );
     }
 
     const { searchParams } = new URL(req.url);
@@ -47,6 +55,13 @@ export async function POST(req: Request) {
     const ctx = await getActiveBusinessContext();
     if (!ctx) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const access = await checkServiceAccess(ctx.activeProfileId, "inventory");
+    if (!access.allowed) {
+      return NextResponse.json(
+        { error: `Inventory module is locked on your ${access.planName} plan.`, code: "SERVICE_RESTRICTED" },
+        { status: 403 }
+      );
     }
 
     const body = await req.json();

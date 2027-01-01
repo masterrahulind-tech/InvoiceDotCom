@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { parseJsonKeyList } from "@/lib/entitlements";
 import { TenantsConsole, type TenantItem, type PlanOption } from "../_components/TenantsConsole";
 
 export const dynamic = "force-dynamic";
@@ -52,6 +53,11 @@ export default async function AdminTenantsPage({
             ? t.subscription.currentPeriodEnd.toISOString()
             : null,
           cancelAtPeriodEnd: t.subscription.cancelAtPeriodEnd,
+          customServices: parseJsonKeyList(t.subscription.customServices, []),
+          restrictedServices: parseJsonKeyList(t.subscription.restrictedServices, []),
+          customInvoiceLimitMonthly: t.subscription.customInvoiceLimitMonthly,
+          customInvoiceLimitYearly: t.subscription.customInvoiceLimitYearly,
+          customMaxUsers: t.subscription.customMaxUsers,
         }
       : null,
     counts: {

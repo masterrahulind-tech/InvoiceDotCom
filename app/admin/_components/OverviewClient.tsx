@@ -160,10 +160,10 @@ export function OverviewClient({ data }: { data: OverviewData }) {
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-[1440px] mx-auto space-y-6">
       {/* ═══════ Executive Hero Banner + Quick Action Buttons ═══════ */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0f1117] via-[#171b2d] to-[#1e1b4b] p-6 sm:p-8 text-white shadow-xl shadow-slate-900/10 border border-white/10">
+      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#1e0b4b] via-[#311b92] to-[#1d4ed8] p-6 sm:p-8 text-white shadow-xl shadow-indigo-950/20 border border-white/10">
         {/* Ambient Mesh Glows */}
-        <div className="pointer-events-none absolute -top-24 -right-24 w-80 h-80 rounded-full bg-indigo-500/25 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-28 left-1/3 w-72 h-72 rounded-full bg-cyan-500/15 blur-3xl" />
+        <div className="pointer-events-none absolute -top-24 -right-24 w-80 h-80 rounded-full bg-fuchsia-500/30 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-28 left-1/3 w-72 h-72 rounded-full bg-cyan-400/20 blur-3xl" />
 
         <div className="relative z-10 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-6">
           <div className="max-w-2xl">

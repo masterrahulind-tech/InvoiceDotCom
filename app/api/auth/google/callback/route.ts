@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { createSession, AUTH_COOKIE_NAME, buildAuthCookieOptions } from "@/lib/auth";
+import { recordTelemetry } from "@/lib/telemetry";
 
 function getRequestOrigin(request: NextRequest): string {
   const fwdHost = request.headers.get("x-forwarded-host");
@@ -13,8 +14,11 @@ function getRequestOrigin(request: NextRequest): string {
 
 export async function GET(request: NextRequest) {
   const origin = getRequestOrigin(request);
+  const redirectTarget = request.cookies.get("google_oauth_redirect")?.value || "/dashboard";
+  const isSuperAdminPortal = redirectTarget === "/admin";
+
   const loginErrorUrl = (code: string) => {
-    const url = new URL("/login", origin);
+    const url = new URL(isSuperAdminPortal ? "/super-admin" : "/login", origin);
     url.searchParams.set("error", code);
     const res = NextResponse.redirect(url);
     res.cookies.delete("google_oauth_state");
@@ -32,7 +36,6 @@ export async function GET(request: NextRequest) {
     }
 
     const storedState = request.cookies.get("google_oauth_state")?.value;
-    const redirectTarget = request.cookies.get("google_oauth_redirect")?.value || "/dashboard";
 
     if (!code || !state || !storedState || state !== storedState) {
       return loginErrorUrl("google_state_mismatch");
@@ -106,6 +109,9 @@ export async function GET(request: NextRequest) {
 
     let isNewUser = false;
     if (!user) {
+      if (isSuperAdminPortal) {
+        return loginErrorUrl("super_admin_required");
+      }
       isNewUser = true;
       user = await prisma.user.create({
         data: {
@@ -116,6 +122,10 @@ export async function GET(request: NextRequest) {
           businessProfiles: { select: { id: true }, take: 1 },
         },
       });
+    }
+
+    if (isSuperAdminPortal && user.systemRole !== "SUPER_ADMIN") {
+      return loginErrorUrl("super_admin_required");
     }
 
     const sessionToken = await createSession({
@@ -129,13 +139,21 @@ export async function GET(request: NextRequest) {
         ? redirectTarget
         : "/dashboard";
 
-    const destination =
-      (isNewUser || user.businessProfiles.length === 0) &&
-      !safeTarget.startsWith("/restro-pos/register")
-        ? "/onboarding"
-        : safeTarget;
+    const destination = isSuperAdminPortal
+      ? "/admin"
+      : (isNewUser || user.businessProfiles.length === 0) &&
+        !safeTarget.startsWith("/restro-pos/register")
+      ? "/onboarding"
+      : safeTarget;
 
     const response = NextResponse.redirect(new URL(destination, origin));
+    await recordTelemetry({
+      userId: user.id,
+      businessProfileId: user.businessProfiles[0]?.id || null,
+      eventType: isNewUser ? "SIGNUP" : "LOGIN",
+      request,
+      metadata: { method: "google" },
+    });
     response.cookies.delete("google_oauth_state");
     response.cookies.delete("google_oauth_redirect");
     response.cookies.set({

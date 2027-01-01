@@ -1,0 +1,19 @@
+{
+  "name": "invoicedotcom-desktop",
+  "version": "1.0.0",
+  "description": "Modular Windows Desktop Installer Builder for InvoiceDotCom (IDC) Services",
+  "main": "core/main.js",
+  "private": true,
+  "scripts": {
+    "start:restro": "node scripts/run-service.mjs restro-pos",
+    "build:restro-pos": "node scripts/build-service.mjs restro-pos",
+    "build:service": "node scripts/build-service.mjs"
+  },
+  "devDependencies": {
+    "electron": "^35.1.5",
+    "electron-builder": "^26.0.12"
+  },
+  "dependencies": {
+    "invoicedotcom": "file:.."
+  }
+}

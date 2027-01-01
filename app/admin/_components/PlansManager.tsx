@@ -9,7 +9,6 @@ import {
   Copy,
   Archive,
   RotateCcw,
-  Trash2,
   X,
   Loader2,
   CreditCard,
@@ -17,8 +16,18 @@ import {
   IndianRupee,
   Layers,
   Star,
+  Lock,
 } from "lucide-react";
 import { useAdminToast } from "./AdminToast";
+import { ALL_SERVICE_KEYS, BUSINESS_CATEGORIES, PLATFORM_SERVICES, parseJsonKeyList } from "@/lib/entitlements";
+import {
+  HoldToConfirmButton,
+  LiquidHeart,
+  ProgressButton,
+  RollingNumber,
+  StackRecede,
+  TiltCard,
+} from "@/components/ui/MotionPrimitives";
 
 export interface PlanItem {
   id: string;
@@ -26,6 +35,11 @@ export interface PlanItem {
   priceMonthly: number;
   priceYearly: number;
   features: string[];
+  serviceKeys: string[];
+  businessCategory: string;
+  invoiceLimitMonthly: number;
+  invoiceLimitYearly: number;
+  maxUsers: number;
   active: boolean;
   subscriberCount: number;
   createdAt: string;
@@ -78,8 +92,29 @@ export function PlansManager({
     "Unlimited GST Invoices",
     "WhatsApp & Email Sharing",
   ]);
+  const [serviceKeys, setServiceKeys] = useState<string[]>(ALL_SERVICE_KEYS);
+  const [businessCategory, setBusinessCategory] = useState<string>("ALL");
+  const [invoiceLimitMonthly, setInvoiceLimitMonthly] = useState<string>("0");
+  const [invoiceLimitYearly, setInvoiceLimitYearly] = useState<string>("0");
+  const [maxUsers, setMaxUsers] = useState<string>("5");
+  const [pinnedPlanIds, setPinnedPlanIds] = useState<Set<string>>(new Set());
   const [newFeature, setNewFeature] = useState("");
   const [saving, setSaving] = useState(false);
+
+  const togglePinned = (id: string) => {
+    setPinnedPlanIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleServiceKey = (key: string) => {
+    setServiceKeys((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
+    );
+  };
 
   const openCreateModal = () => {
     setEditingPlanId(null);
@@ -88,6 +123,11 @@ export function PlansManager({
     setPriceYearly("4990");
     setActive(true);
     setFeatures(["Unlimited GST Invoices", "WhatsApp & Email Sharing"]);
+    setServiceKeys(ALL_SERVICE_KEYS);
+    setBusinessCategory("ALL");
+    setInvoiceLimitMonthly("0");
+    setInvoiceLimitYearly("0");
+    setMaxUsers("5");
     setNewFeature("");
     setModalOpen(true);
   };
@@ -99,6 +139,11 @@ export function PlansManager({
     setPriceYearly(String(plan.priceYearly));
     setActive(plan.active);
     setFeatures([...plan.features]);
+    setServiceKeys(plan.serviceKeys?.length ? [...plan.serviceKeys] : ALL_SERVICE_KEYS);
+    setBusinessCategory(plan.businessCategory || "ALL");
+    setInvoiceLimitMonthly(String(plan.invoiceLimitMonthly ?? 0));
+    setInvoiceLimitYearly(String(plan.invoiceLimitYearly ?? 0));
+    setMaxUsers(String(plan.maxUsers ?? 1));
     setNewFeature("");
     setModalOpen(true);
   };
@@ -110,6 +155,11 @@ export function PlansManager({
     setPriceYearly(String(plan.priceYearly));
     setActive(true);
     setFeatures([...plan.features]);
+    setServiceKeys(plan.serviceKeys?.length ? [...plan.serviceKeys] : ALL_SERVICE_KEYS);
+    setBusinessCategory(plan.businessCategory || "ALL");
+    setInvoiceLimitMonthly(String(plan.invoiceLimitMonthly ?? 0));
+    setInvoiceLimitYearly(String(plan.invoiceLimitYearly ?? 0));
+    setMaxUsers(String(plan.maxUsers ?? 1));
     setNewFeature("");
     setModalOpen(true);
   };
@@ -179,6 +229,11 @@ export function PlansManager({
         priceMonthly: monthlyNum,
         priceYearly: yearlyNum,
         features,
+        serviceKeys,
+        businessCategory,
+        invoiceLimitMonthly: Math.max(0, Math.round(Number(invoiceLimitMonthly) || 0)),
+        invoiceLimitYearly: Math.max(0, Math.round(Number(invoiceLimitYearly) || 0)),
+        maxUsers: Math.max(0, Math.round(Number(maxUsers) || 0)),
         active,
       };
 
@@ -193,12 +248,18 @@ export function PlansManager({
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Failed to save plan");
 
+      const parsedServices = parseJsonKeyList(json.plan.serviceKeys, ALL_SERVICE_KEYS);
       const saved: PlanItem = {
         id: json.plan.id,
         name: json.plan.name,
         priceMonthly: json.plan.priceMonthly,
         priceYearly: json.plan.priceYearly,
         features: parseFeaturesRaw(json.plan.features),
+        serviceKeys: parsedServices.length > 0 ? parsedServices : ALL_SERVICE_KEYS,
+        businessCategory: json.plan.businessCategory || "ALL",
+        invoiceLimitMonthly: json.plan.invoiceLimitMonthly ?? 0,
+        invoiceLimitYearly: json.plan.invoiceLimitYearly ?? 0,
+        maxUsers: json.plan.maxUsers ?? 1,
         active: json.plan.active,
         subscriberCount: json.plan._count?.subscriptions ?? 0,
         createdAt: json.plan.createdAt,
@@ -404,6 +465,7 @@ export function PlansManager({
       </div>
 
       {/* ═══════ Plans Card Grid ═══════ */}
+      <StackRecede active={modalOpen}>
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
         {filteredPlans.map((plan) => {
           const annualFull = plan.priceMonthly * 12;
@@ -415,7 +477,7 @@ export function PlansManager({
           const isBusy = busyId === plan.id;
 
           return (
-            <div
+            <TiltCard
               key={plan.id}
               className={`relative flex flex-col bg-white rounded-3xl p-6 border transition-all shadow-sm hover:shadow-lg ${
                 isTop
@@ -461,12 +523,11 @@ export function PlansManager({
               {/* Price Display */}
               <div className="mt-5 pb-5 border-b border-slate-100">
                 <div className="flex items-baseline gap-1.5">
-                  <span className="text-4xl font-black tracking-tight text-slate-900 tabular-nums">
-                    ₹
-                    {Math.round(
-                      billingCycle === "monthly" ? plan.priceMonthly : plan.priceYearly
-                    ).toLocaleString("en-IN")}
-                  </span>
+                  <RollingNumber
+                    value={billingCycle === "monthly" ? plan.priceMonthly : plan.priceYearly}
+                    prefix="₹"
+                    className="text-4xl font-black tracking-tight text-slate-900"
+                  />
                   <span className="text-sm font-semibold text-slate-400">
                     /{billingCycle === "monthly" ? "month" : "year"}
                   </span>
@@ -483,40 +544,84 @@ export function PlansManager({
                     </span>
                   )}
                 </div>
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  <span className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[10px] font-bold border border-indigo-200/70">
+                    {BUSINESS_CATEGORIES.find((c) => c.id === plan.businessCategory)?.label || "All Categories"}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-bold">
+                    {plan.invoiceLimitMonthly > 0 ? `${plan.invoiceLimitMonthly} inv/mo` : "Unlimited inv/mo"}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-bold">
+                    {plan.invoiceLimitYearly > 0 ? `${plan.invoiceLimitYearly} inv/yr` : "Unlimited inv/yr"}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-bold">
+                    {plan.maxUsers > 0 ? `${plan.maxUsers} users` : "Unlimited users"}
+                  </span>
+                </div>
               </div>
 
-              {/* Features List */}
-              <div className="flex-1 py-5">
-                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-3">
-                  Included Entitlements ({plan.features.length})
-                </p>
-                <ul className="space-y-2.5">
-                  {plan.features.map((feature, idx) => (
-                    <li key={idx} className="flex items-start gap-2.5 text-sm text-slate-600">
-                      <span className="w-5 h-5 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 mt-0.5">
-                        <Check className="w-3 h-3 stroke-[3]" />
-                      </span>
-                      <span>{feature}</span>
-                    </li>
-                  ))}
-                  {plan.features.length === 0 && (
-                    <li className="text-xs text-slate-400 italic">No features listed yet.</li>
-                  )}
-                </ul>
+              {/* Features List & Active Services */}
+              <div className="flex-1 py-5 space-y-4">
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                      Active Services ({plan.serviceKeys?.length ?? ALL_SERVICE_KEYS.length}/{ALL_SERVICE_KEYS.length})
+                    </p>
+                    <LiquidHeart
+                      active={pinnedPlanIds.has(plan.id)}
+                      onToggle={() => togglePinned(plan.id)}
+                      label="Pin popular plan"
+                    />
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {PLATFORM_SERVICES.map((srv) => {
+                      const enabled = (plan.serviceKeys ?? ALL_SERVICE_KEYS).includes(srv.key);
+                      return (
+                        <span
+                          key={srv.key}
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold border ${
+                            enabled
+                              ? "bg-emerald-50 text-emerald-700 border-emerald-200/80"
+                              : "bg-slate-50 text-slate-400 border-slate-200/70 line-through"
+                          }`}
+                        >
+                          {enabled ? <Check className="w-2.5 h-2.5" /> : <Lock className="w-2.5 h-2.5" />}
+                          {srv.label}
+                        </span>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2.5">
+                    Plan Highlights ({plan.features.length})
+                  </p>
+                  <ul className="space-y-2">
+                    {plan.features.map((feature, idx) => (
+                      <li key={idx} className="flex items-start gap-2 text-xs text-slate-600">
+                        <span className="w-4.5 h-4.5 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 mt-0.5">
+                          <Check className="w-2.5 h-2.5 stroke-[3]" />
+                        </span>
+                        <span>{feature}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               </div>
 
               {/* Action Buttons Footer */}
               <div className="pt-4 border-t border-slate-100 flex items-center gap-2">
                 <button
                   onClick={() => openEditModal(plan)}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-slate-900 hover:bg-indigo-600 text-white text-xs font-bold transition-all cursor-pointer"
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-slate-900 hover:bg-indigo-600 text-white text-xs font-bold transition-all active:scale-[0.96] cursor-pointer"
                 >
                   <Pencil className="w-3.5 h-3.5" /> Edit Plan
                 </button>
                 <button
                   onClick={() => openDuplicateModal(plan)}
                   title="Duplicate plan"
-                  className="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-200 text-slate-600 hover:text-indigo-600 transition-all cursor-pointer"
+                  className="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-200 text-slate-600 hover:text-indigo-600 transition-all active:scale-[0.96] cursor-pointer"
                 >
                   <Copy className="w-3.5 h-3.5" />
                 </button>
@@ -524,7 +629,7 @@ export function PlansManager({
                   onClick={() => handleToggleActive(plan)}
                   disabled={isBusy}
                   title={plan.active ? "Archive plan" : "Restore plan"}
-                  className="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-slate-200 bg-white hover:bg-amber-50 hover:border-amber-200 text-slate-600 hover:text-amber-700 transition-all cursor-pointer disabled:opacity-50"
+                  className="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-slate-200 bg-white hover:bg-amber-50 hover:border-amber-200 text-slate-600 hover:text-amber-700 transition-all active:scale-[0.96] cursor-pointer disabled:opacity-50"
                 >
                   {isBusy ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -534,20 +639,15 @@ export function PlansManager({
                     <RotateCcw className="w-3.5 h-3.5" />
                   )}
                 </button>
-                <button
-                  onClick={() => handleDeletePlan(plan)}
+                <HoldToConfirmButton
+                  label="Hold"
+                  holdingLabel="..."
+                  onConfirm={() => handleDeletePlan(plan)}
                   disabled={isBusy || plan.subscriberCount > 0}
-                  title={
-                    plan.subscriberCount > 0
-                      ? "Cannot delete plan with active subscribers"
-                      : "Delete plan"
-                  }
-                  className="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 text-slate-400 hover:text-rose-600 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
+                  className="px-2.5 h-9 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white text-[11px] font-bold transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                />
               </div>
-            </div>
+            </TiltCard>
           );
         })}
 
@@ -573,6 +673,7 @@ export function PlansManager({
           </div>
         )}
       </div>
+      </StackRecede>
 
       {/* ═══════ Create / Edit Plan Modal ═══════ */}
       {modalOpen && (
@@ -680,6 +781,62 @@ export function PlansManager({
                 </button>
               </div>
 
+              {/* Business Category & Invoice Quotas */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-indigo-50/40 border border-indigo-200/60">
+                <div className="sm:col-span-2">
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    Target Business Category
+                  </label>
+                  <select
+                    value={businessCategory}
+                    onChange={(e) => setBusinessCategory(e.target.value)}
+                    className="w-full h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-900 focus:outline-none focus:border-indigo-500"
+                  >
+                    {BUSINESS_CATEGORIES.map((cat) => (
+                      <option key={cat.id} value={cat.id}>
+                        {cat.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                    Invoices / Month (0 = Unlimited)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={invoiceLimitMonthly}
+                    onChange={(e) => setInvoiceLimitMonthly(e.target.value)}
+                    className="w-full h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-900 focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                    Invoices / Year (0 = Unlimited)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={invoiceLimitYearly}
+                    onChange={(e) => setInvoiceLimitYearly(e.target.value)}
+                    className="w-full h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-900 focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                    Max Team Users / Staff (0 = Unlimited)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={maxUsers}
+                    onChange={(e) => setMaxUsers(e.target.value)}
+                    className="w-full h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-900 focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+              </div>
+
               {/* Features Builder */}
               <div className="space-y-3">
                 <label className="block text-xs font-bold text-slate-700">
@@ -747,6 +904,58 @@ export function PlansManager({
                     </div>
                   ))}
                 </div>
+                {/* Platform Services Access Matrix */}
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                      Included Services &amp; Restrictions ({serviceKeys.length}/{ALL_SERVICE_KEYS.length})
+                    </label>
+                    <div className="flex items-center gap-2 text-[11px] font-bold">
+                      <button
+                        type="button"
+                        onClick={() => setServiceKeys(ALL_SERVICE_KEYS)}
+                        className="text-indigo-600 hover:underline cursor-pointer"
+                      >
+                        Enable All
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setServiceKeys([])}
+                        className="text-rose-600 hover:underline cursor-pointer"
+                      >
+                        Restrict All
+                      </button>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-44 overflow-y-auto p-2 rounded-xl bg-slate-50 border border-slate-200/80">
+                    {PLATFORM_SERVICES.map((srv) => {
+                      const on = serviceKeys.includes(srv.key);
+                      return (
+                        <button
+                          key={srv.key}
+                          type="button"
+                          onClick={() => toggleServiceKey(srv.key)}
+                          className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border text-left text-xs font-semibold transition-all active:scale-[0.97] cursor-pointer ${
+                            on
+                              ? "bg-white border-emerald-200 text-slate-900 shadow-xs"
+                              : "bg-slate-100/60 border-slate-200 text-slate-400"
+                          }`}
+                        >
+                          <span className="truncate">{srv.label}</span>
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[9.5px] font-extrabold uppercase ${
+                              on
+                                ? "bg-emerald-100 text-emerald-700"
+                                : "bg-rose-100 text-rose-600"
+                            }`}
+                          >
+                            {on ? "Active" : "Restricted"}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
 
               {/* Footer Buttons */}
@@ -758,21 +967,13 @@ export function PlansManager({
                 >
                   Cancel
                 </button>
-                <button
+                <ProgressButton
                   type="submit"
-                  disabled={saving}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#6730e3] to-[#2563eb] hover:opacity-95 text-white text-sm font-bold shadow-md shadow-indigo-500/25 transition-all cursor-pointer disabled:opacity-60"
-                >
-                  {saving ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" /> Saving...
-                    </>
-                  ) : editingPlanId ? (
-                    "Save Changes"
-                  ) : (
-                    "Create Plan"
-                  )}
-                </button>
+                  loading={saving}
+                  idleLabel={editingPlanId ? "Save Changes" : "Create Plan"}
+                  loadingLabel="Saving Plan..."
+                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#6730e3] to-[#2563eb] hover:opacity-95 text-white text-sm font-bold shadow-md shadow-indigo-500/25"
+                />
               </div>
             </form>
           </div>

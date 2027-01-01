@@ -9,6 +9,7 @@ import {
   buildAuthCookieOptions,
 } from "@/lib/auth";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { recordTelemetry } from "@/lib/telemetry";
 
 export async function POST(request: NextRequest) {
   try {
@@ -91,6 +92,14 @@ export async function POST(request: NextRequest) {
 
     const needsOnboarding =
       user.businessProfiles.length === 0 && user.businessMembers.length === 0;
+
+    await recordTelemetry({
+      userId: user.id,
+      businessProfileId: user.businessProfiles[0]?.id || null,
+      eventType: "LOGIN",
+      request,
+      metadata: { method: "credentials" },
+    });
 
     return NextResponse.json({
       success: true,

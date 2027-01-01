@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getActiveBusinessContext } from "@/lib/auth";
 import { invoiceCreateSchema } from "@/lib/validators/invoice";
 import { computeInvoiceTotals } from "@/lib/invoice-tax";
+import { resolveTenantQuotas } from "@/lib/entitlements";
 
 // GET — list all invoices with GST & Client details
 export async function GET(request: NextRequest) {
@@ -126,6 +127,53 @@ export async function POST(request: NextRequest) {
           { error: "One or more line items reference an invalid inventory item." },
           { status: 400 }
         );
+      }
+    }
+
+    // Enforce monthly/yearly invoice generation quota per plan or custom user override
+    const sub = await prisma.tenantSubscription.findUnique({
+      where: { businessProfileId },
+      include: { plan: true },
+    });
+    if (sub) {
+      const quotas = resolveTenantQuotas({
+        planInvoiceLimitMonthly: sub.plan?.invoiceLimitMonthly,
+        planInvoiceLimitYearly: sub.plan?.invoiceLimitYearly,
+        planMaxUsers: sub.plan?.maxUsers,
+        customInvoiceLimitMonthly: sub.customInvoiceLimitMonthly,
+        customInvoiceLimitYearly: sub.customInvoiceLimitYearly,
+        customMaxUsers: sub.customMaxUsers,
+      });
+      const now = new Date();
+      if (quotas.invoiceLimitMonthly > 0) {
+        const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+        const usedMonth = await prisma.invoice.count({
+          where: { businessProfileId, createdAt: { gte: monthStart } },
+        });
+        if (usedMonth >= quotas.invoiceLimitMonthly) {
+          return NextResponse.json(
+            {
+              error: `Monthly invoice limit (${quotas.invoiceLimitMonthly}) reached on your ${sub.plan?.name || "current"} plan. Upgrade to generate more invoices.`,
+              code: "INVOICE_QUOTA_EXCEEDED",
+            },
+            { status: 403 }
+          );
+        }
+      }
+      if (quotas.invoiceLimitYearly > 0) {
+        const yearStart = new Date(now.getFullYear(), 0, 1);
+        const usedYear = await prisma.invoice.count({
+          where: { businessProfileId, createdAt: { gte: yearStart } },
+        });
+        if (usedYear >= quotas.invoiceLimitYearly) {
+          return NextResponse.json(
+            {
+              error: `Yearly invoice limit (${quotas.invoiceLimitYearly}) reached on your ${sub.plan?.name || "current"} plan. Upgrade to continue.`,
+              code: "INVOICE_QUOTA_EXCEEDED",
+            },
+            { status: 403 }
+          );
+        }
       }
     }
 

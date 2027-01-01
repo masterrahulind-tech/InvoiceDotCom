@@ -19,6 +19,8 @@ import {
   Zap,
   Bell,
   UtensilsCrossed,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { AdminLogoutButton } from "./AdminLogoutButton";
 import { AdminToastProvider } from "./AdminToast";
@@ -70,7 +72,21 @@ export function AdminShell({ adminUser, counts, children }: AdminShellProps) {
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [sidebarHidden, setSidebarHidden] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return window.localStorage.getItem("idc_admin_sidebar_hidden") === "1";
+  });
   const [refreshing, setRefreshing] = useState(false);
+
+  const toggleHideSidebar = () => {
+    setSidebarHidden((prev) => {
+      const next = !prev;
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem("idc_admin_sidebar_hidden", next ? "1" : "0");
+      }
+      return next;
+    });
+  };
 
   const meta =
     ROUTE_META[pathname] ??
@@ -316,13 +332,15 @@ export function AdminShell({ adminUser, counts, children }: AdminShellProps) {
     <AdminToastProvider>
       <div className="flex h-screen overflow-hidden bg-[#f4f6fb] text-slate-900">
         {/* Desktop Sidebar */}
-        <aside
-          className={`hidden md:flex flex-col shrink-0 bg-[#0f1117] border-r border-white/[0.06] transition-[width] duration-200 ease-out relative ${
-            collapsed ? "w-[76px]" : "w-[264px]"
-          }`}
-        >
-          {renderSidebarContent(false)}
-        </aside>
+        {!sidebarHidden && (
+          <aside
+            className={`hidden md:flex flex-col shrink-0 bg-[#0f1117] border-r border-white/[0.06] transition-[width] duration-200 ease-out relative ${
+              collapsed ? "w-[76px]" : "w-[264px]"
+            }`}
+          >
+            {renderSidebarContent(false)}
+          </aside>
+        )}
 
         {/* Mobile Slide-Over Drawer */}
         {mobileOpen && (
@@ -352,16 +370,41 @@ export function AdminShell({ adminUser, counts, children }: AdminShellProps) {
               </button>
 
               {/* Desktop collapse trigger */}
+              {!sidebarHidden && (
+                <button
+                  onClick={() => setCollapsed((c) => !c)}
+                  className="hidden md:inline-flex items-center justify-center w-9 h-9 rounded-xl border border-slate-200 bg-white text-slate-500 hover:text-indigo-600 hover:border-indigo-200 hover:bg-indigo-50/50 transition-all active:scale-[0.96] cursor-pointer"
+                  title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                  aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                >
+                  {collapsed ? (
+                    <PanelLeftOpen className="w-4 h-4" />
+                  ) : (
+                    <PanelLeftClose className="w-4 h-4" />
+                  )}
+                </button>
+              )}
+
+              {/* Desktop Full-Width Hide / Show Sidebar */}
               <button
-                onClick={() => setCollapsed((c) => !c)}
-                className="hidden md:inline-flex items-center justify-center w-9 h-9 rounded-xl border border-slate-200 bg-white text-slate-500 hover:text-indigo-600 hover:border-indigo-200 hover:bg-indigo-50/50 transition-all cursor-pointer"
-                title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-                aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                onClick={toggleHideSidebar}
+                className={`hidden md:inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border text-xs font-bold transition-all active:scale-[0.96] cursor-pointer ${
+                  sidebarHidden
+                    ? "border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
+                    : "border-slate-200 bg-white text-slate-600 hover:text-slate-900 hover:border-slate-300"
+                }`}
+                title={sidebarHidden ? "Show Sidebar" : "Hide Sidebar (Full Width)"}
               >
-                {collapsed ? (
-                  <PanelLeftOpen className="w-4 h-4" />
+                {sidebarHidden ? (
+                  <>
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>Show Sidebar</span>
+                  </>
                 ) : (
-                  <PanelLeftClose className="w-4 h-4" />
+                  <>
+                    <EyeOff className="w-3.5 h-3.5" />
+                    <span>Hide Sidebar</span>
+                  </>
                 )}
               </button>
 

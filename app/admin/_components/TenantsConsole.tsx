@@ -24,8 +24,19 @@ import {
   Mail,
   Calendar,
   MapPin,
+  Monitor,
+  Globe,
+  Activity,
 } from "lucide-react";
 import { useAdminToast } from "./AdminToast";
+import { PLATFORM_SERVICES, parseJsonKeyList } from "@/lib/entitlements";
+import {
+  GlideTabs,
+  ProgressButton,
+  RollingNumber,
+  SharedDrawer,
+  SkeletonHandoff,
+} from "@/components/ui/MotionPrimitives";
 
 export interface TenantItem {
   id: string;
@@ -51,6 +62,11 @@ export interface TenantItem {
     status: string;
     currentPeriodEnd: string | null;
     cancelAtPeriodEnd: boolean;
+    customServices?: string[];
+    restrictedServices?: string[];
+    customInvoiceLimitMonthly?: number | null;
+    customInvoiceLimitYearly?: number | null;
+    customMaxUsers?: number | null;
   } | null;
   counts: {
     invoices: number;
@@ -119,14 +135,91 @@ export function TenantsConsole({
   const [draftCancelEnd, setDraftCancelEnd] = useState<boolean>(
     activeTenant?.subscription?.cancelAtPeriodEnd ?? false
   );
+  const [draftCustomServices, setDraftCustomServices] = useState<string[]>(
+    activeTenant?.subscription?.customServices ?? []
+  );
+  const [draftRestrictedServices, setDraftRestrictedServices] = useState<string[]>(
+    activeTenant?.subscription?.restrictedServices ?? []
+  );
+  const [draftCustomMonthLimit, setDraftCustomMonthLimit] = useState<string>(
+    activeTenant?.subscription?.customInvoiceLimitMonthly != null
+      ? String(activeTenant.subscription.customInvoiceLimitMonthly)
+      : ""
+  );
+  const [draftCustomYearLimit, setDraftCustomYearLimit] = useState<string>(
+    activeTenant?.subscription?.customInvoiceLimitYearly != null
+      ? String(activeTenant.subscription.customInvoiceLimitYearly)
+      : ""
+  );
+  const [draftCustomMaxUsers, setDraftCustomMaxUsers] = useState<string>(
+    activeTenant?.subscription?.customMaxUsers != null
+      ? String(activeTenant.subscription.customMaxUsers)
+      : ""
+  );
+  const [drawerTab, setDrawerTab] = useState<"overview" | "services" | "telemetry">("overview");
+  const [telemetryLoading, setTelemetryLoading] = useState(false);
+  const [telemetryLogs, setTelemetryLogs] = useState<
+    Array<{
+      id: string;
+      eventType: string;
+      ipAddress: string | null;
+      deviceName: string | null;
+      location: string | null;
+      amount: number | null;
+      createdAt: string;
+    }>
+  >([]);
+  const [tenantPayments, setTenantPayments] = useState<
+    Array<{ id: string; amount: number; mode: string; transactionRef: string | null; paidAt: string }>
+  >([]);
   const [savingDrawer, setSavingDrawer] = useState(false);
 
   const openDrawer = (tenant: TenantItem) => {
     setActiveTenantId(tenant.id);
+    setDrawerTab("overview");
     setDraftPlanId(tenant.subscription?.planId ?? "");
     setDraftSubStatus(tenant.subscription?.status ?? "active");
     setDraftPeriodDays(30);
     setDraftCancelEnd(tenant.subscription?.cancelAtPeriodEnd ?? false);
+    setDraftCustomServices(tenant.subscription?.customServices ?? []);
+    setDraftRestrictedServices(tenant.subscription?.restrictedServices ?? []);
+    setDraftCustomMonthLimit(
+      tenant.subscription?.customInvoiceLimitMonthly != null
+        ? String(tenant.subscription.customInvoiceLimitMonthly)
+        : ""
+    );
+    setDraftCustomYearLimit(
+      tenant.subscription?.customInvoiceLimitYearly != null
+        ? String(tenant.subscription.customInvoiceLimitYearly)
+        : ""
+    );
+    setDraftCustomMaxUsers(
+      tenant.subscription?.customMaxUsers != null
+        ? String(tenant.subscription.customMaxUsers)
+        : ""
+    );
+    setTelemetryLoading(true);
+    fetch(`/api/admin/tenants/${tenant.id}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d) {
+          setTelemetryLogs(d.telemetry || []);
+          setTenantPayments(d.payments || []);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setTelemetryLoading(false));
+  };
+
+  const setServiceOverride = (key: string, mode: "default" | "allow" | "restrict") => {
+    setDraftCustomServices((prev) => {
+      const clean = prev.filter((k) => k !== key);
+      return mode === "allow" ? [...clean, key] : clean;
+    });
+    setDraftRestrictedServices((prev) => {
+      const clean = prev.filter((k) => k !== key);
+      return mode === "restrict" ? [...clean, key] : clean;
+    });
   };
 
   const verticals = useMemo(
@@ -213,6 +306,8 @@ export function TenantsConsole({
               currentPeriodEnd: string | null;
               cancelAtPeriodEnd: boolean;
               plan?: { name: string };
+              customServices?: string | null;
+              restrictedServices?: string | null;
             }
           | null
           | undefined;
@@ -233,6 +328,8 @@ export function TenantsConsole({
                   status: sub.status,
                   currentPeriodEnd: sub.currentPeriodEnd,
                   cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
+                  customServices: parseJsonKeyList(sub.customServices, []),
+                  restrictedServices: parseJsonKeyList(sub.restrictedServices, []),
                 }
               : t.subscription,
         };
@@ -318,6 +415,14 @@ export function TenantsConsole({
             status: draftSubStatus,
             periodDays: draftPeriodDays,
             cancelAtPeriodEnd: draftCancelEnd,
+            customServices: draftCustomServices,
+            restrictedServices: draftRestrictedServices,
+            customInvoiceLimitMonthly:
+              draftCustomMonthLimit.trim() === "" ? null : Math.max(0, Math.round(Number(draftCustomMonthLimit) || 0)),
+            customInvoiceLimitYearly:
+              draftCustomYearLimit.trim() === "" ? null : Math.max(0, Math.round(Number(draftCustomYearLimit) || 0)),
+            customMaxUsers:
+              draftCustomMaxUsers.trim() === "" ? null : Math.max(0, Math.round(Number(draftCustomMaxUsers) || 0)),
           },
         }),
       });
@@ -768,13 +873,9 @@ export function TenantsConsole({
       </div>
 
       {/* ═══════ Slide-Over Tenant Management Drawer ═══════ */}
-      {activeTenant && (
-        <div className="fixed inset-0 z-50 flex justify-end">
-          <div
-            className="fixed inset-0 bg-slate-950/50 backdrop-blur-xs"
-            onClick={() => setActiveTenantId(null)}
-          />
-          <aside className="relative z-10 w-full max-w-md bg-white h-full shadow-2xl border-l border-slate-200 flex flex-col">
+      <SharedDrawer open={Boolean(activeTenant)} onClose={() => setActiveTenantId(null)} wide>
+        {activeTenant && (
+          <>
             {/* Drawer Header */}
             <div className="px-6 py-5 border-b border-slate-100 flex items-start justify-between gap-4 bg-slate-50/70">
               <div className="min-w-0">
@@ -800,8 +901,210 @@ export function TenantsConsole({
               </button>
             </div>
 
+            <div className="px-6 pt-3 pb-2 border-b border-slate-100 bg-white">
+              <GlideTabs
+                activeId={drawerTab}
+                onChange={setDrawerTab}
+                tabs={[
+                  { id: "overview", label: "Plan & Profile" },
+                  { id: "services", label: "Custom Access", badge: draftRestrictedServices.length || undefined },
+                  { id: "telemetry", label: "IP, Device & Payments", badge: telemetryLogs.length || undefined },
+                ]}
+              />
+            </div>
+
             {/* Drawer Body */}
             <div className="flex-1 overflow-y-auto p-6 space-y-6">
+              {drawerTab === "services" ? (
+                <div className="space-y-4">
+                  <div className="rounded-2xl border border-indigo-200/70 bg-indigo-50/40 p-4 text-xs text-slate-600">
+                    Override service access and invoice quotas specifically for{" "}
+                    <strong>{activeTenant.businessName}</strong>. Leave quota fields blank to inherit
+                    from the assigned plan.
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <label className="block text-[10.5px] font-bold text-slate-600 mb-1">
+                        Inv / Month
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        placeholder="Plan default"
+                        value={draftCustomMonthLimit}
+                        onChange={(e) => setDraftCustomMonthLimit(e.target.value)}
+                        className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-900 focus:outline-none focus:border-indigo-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10.5px] font-bold text-slate-600 mb-1">
+                        Inv / Year
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        placeholder="Plan default"
+                        value={draftCustomYearLimit}
+                        onChange={(e) => setDraftCustomYearLimit(e.target.value)}
+                        className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-900 focus:outline-none focus:border-indigo-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10.5px] font-bold text-slate-600 mb-1">
+                        Max Users
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        placeholder="Plan default"
+                        value={draftCustomMaxUsers}
+                        onChange={(e) => setDraftCustomMaxUsers(e.target.value)}
+                        className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-900 focus:outline-none focus:border-indigo-500"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    {PLATFORM_SERVICES.map((srv) => {
+                      const isAllow = draftCustomServices.includes(srv.key);
+                      const isRestrict = draftRestrictedServices.includes(srv.key);
+                      const mode = isRestrict ? "restrict" : isAllow ? "allow" : "default";
+                      return (
+                        <div
+                          key={srv.key}
+                          className="p-3 rounded-xl border border-slate-200 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                        >
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold text-slate-900">{srv.label}</div>
+                            <div className="text-[11px] text-slate-500">{srv.description}</div>
+                          </div>
+                          <div className="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-50 shrink-0">
+                            {(
+                              [
+                                { id: "default", label: "Plan" },
+                                { id: "allow", label: "Active" },
+                                { id: "restrict", label: "Restrict" },
+                              ] as const
+                            ).map((opt) => (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => setServiceOverride(srv.key, opt.id)}
+                                className={`px-2.5 py-1 rounded-md text-[10.5px] font-bold transition cursor-pointer ${
+                                  mode === opt.id
+                                    ? opt.id === "restrict"
+                                      ? "bg-rose-600 text-white"
+                                      : opt.id === "allow"
+                                      ? "bg-emerald-600 text-white"
+                                      : "bg-slate-900 text-white"
+                                    : "text-slate-600 hover:text-slate-900"
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <ProgressButton
+                    loading={savingDrawer}
+                    onClick={handleSaveSubscription}
+                    idleLabel="Save Custom Service Permissions"
+                    loadingLabel="Updating Permissions..."
+                    className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#6730e3] to-[#2563eb] text-white text-sm font-bold shadow-md"
+                  />
+                </div>
+              ) : drawerTab === "telemetry" ? (
+                <SkeletonHandoff
+                  loading={telemetryLoading}
+                  skeleton={
+                    <div className="space-y-3">
+                      {[1, 2, 3, 4].map((n) => (
+                        <div key={n} className="h-16 rounded-2xl bg-slate-100" />
+                      ))}
+                    </div>
+                  }
+                >
+                  <div className="space-y-5">
+                    <div>
+                      <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2.5 flex items-center gap-1.5">
+                        <Activity className="w-3.5 h-3.5 text-indigo-600" /> Device, IP &amp; Location Activity
+                      </h4>
+                      {telemetryLogs.length === 0 ? (
+                        <div className="p-6 rounded-2xl border border-dashed border-slate-200 text-center text-xs text-slate-400">
+                          No login or payment telemetry recorded for this tenant yet.
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          {telemetryLogs.map((log) => (
+                            <div
+                              key={log.id}
+                              className="p-3.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 space-y-1.5"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-700 text-[10px] font-extrabold uppercase">
+                                  {log.eventType}
+                                </span>
+                                {typeof log.amount === "number" && (
+                                  <span className="text-xs font-extrabold text-emerald-700">
+                                    ₹{log.amount.toLocaleString("en-IN")}
+                                  </span>
+                                )}
+                                <span className="text-[10.5px] text-slate-400">
+                                  {new Date(log.createdAt).toLocaleString("en-IN")}
+                                </span>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-600">
+                                <span className="inline-flex items-center gap-1">
+                                  <Globe className="w-3 h-3 text-slate-400" /> {log.ipAddress || "Unknown IP"}
+                                </span>
+                                <span className="inline-flex items-center gap-1">
+                                  <Monitor className="w-3 h-3 text-slate-400" /> {log.deviceName || "Unknown Device"}
+                                </span>
+                                <span className="inline-flex items-center gap-1">
+                                  <MapPin className="w-3 h-3 text-slate-400" /> {log.location || "Unknown"}
+                                </span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div>
+                      <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2.5 flex items-center gap-1.5">
+                        <CreditCard className="w-3.5 h-3.5 text-emerald-600" /> Recorded Payments ({tenantPayments.length})
+                      </h4>
+                      {tenantPayments.length === 0 ? (
+                        <div className="p-4 rounded-2xl border border-dashed border-slate-200 text-center text-xs text-slate-400">
+                          No invoice payments recorded yet.
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          {tenantPayments.map((pay) => (
+                            <div
+                              key={pay.id}
+                              className="p-3 rounded-xl border border-slate-200 bg-white flex items-center justify-between text-xs"
+                            >
+                              <div>
+                                <div className="font-bold text-slate-900 uppercase">{pay.mode}</div>
+                                <div className="text-[10.5px] text-slate-400">
+                                  {new Date(pay.paidAt).toLocaleString("en-IN")}
+                                </div>
+                              </div>
+                              <div className="font-extrabold text-emerald-700">
+                                ₹{pay.amount.toLocaleString("en-IN")}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </SkeletonHandoff>
+              ) : (
+                <>
               {/* Usage Metrics Grid */}
               <div className="grid grid-cols-2 gap-3">
                 {[
@@ -818,9 +1121,10 @@ export function TenantsConsole({
                     >
                       <Icon className="w-4 h-4 text-indigo-600 shrink-0" />
                       <div>
-                        <div className="text-lg font-extrabold text-slate-900 leading-none tabular-nums">
-                          {stat.val}
-                        </div>
+                        <RollingNumber
+                          value={stat.val}
+                          className="text-lg font-extrabold text-slate-900 leading-none"
+                        />
                         <div className="text-[11px] text-slate-500 mt-1">{stat.label}</div>
                       </div>
                     </div>
@@ -1026,24 +1330,20 @@ export function TenantsConsole({
                   </>
                 )}
 
-                <button
+                <ProgressButton
                   onClick={handleSaveSubscription}
-                  disabled={savingDrawer}
-                  className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#6730e3] to-[#2563eb] hover:opacity-95 text-white text-sm font-bold shadow-md shadow-indigo-500/25 flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60"
-                >
-                  {savingDrawer ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" /> Saving...
-                    </>
-                  ) : (
-                    "Save Subscription Changes"
-                  )}
-                </button>
+                  loading={savingDrawer}
+                  idleLabel="Save Subscription Changes"
+                  loadingLabel="Saving..."
+                  className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#6730e3] to-[#2563eb] hover:opacity-95 text-white text-sm font-bold shadow-md shadow-indigo-500/25"
+                />
               </div>
+              </>
+              )}
             </div>
-          </aside>
-        </div>
-      )}
+          </>
+        )}
+      </SharedDrawer>
     </div>
   );
 }

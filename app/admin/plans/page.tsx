@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { ALL_SERVICE_KEYS, parseJsonKeyList } from "@/lib/entitlements";
 import { PlansManager, type PlanItem } from "../_components/PlansManager";
 
 export const dynamic = "force-dynamic";
@@ -25,12 +26,18 @@ export default async function AdminPlansPage({
     } catch {
       features = [];
     }
+    const parsedServices = parseJsonKeyList(plan.serviceKeys, []);
     return {
       id: plan.id,
       name: plan.name,
       priceMonthly: plan.priceMonthly,
       priceYearly: plan.priceYearly,
       features,
+      serviceKeys: parsedServices.length > 0 ? parsedServices : ALL_SERVICE_KEYS,
+      businessCategory: plan.businessCategory || "ALL",
+      invoiceLimitMonthly: plan.invoiceLimitMonthly,
+      invoiceLimitYearly: plan.invoiceLimitYearly,
+      maxUsers: plan.maxUsers,
       active: plan.active,
       subscriberCount: plan._count.subscriptions,
       createdAt: plan.createdAt.toISOString(),

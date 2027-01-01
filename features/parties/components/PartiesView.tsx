@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { PageHeroBanner } from "@/components/PageHeroBanner";
 import {
   Users,
   Plus,
@@ -140,32 +141,22 @@ export function PartiesView() {
   return (
     <div className="space-y-6">
       {/* Executive Hero Banner */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0f1117] via-[#171b2d] to-[#1e1b4b] p-6 sm:p-7 text-white shadow-xl border border-white/10">
-        <div className="pointer-events-none absolute -top-20 -right-20 w-72 h-72 rounded-full bg-emerald-500/20 blur-3xl" />
-        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[10px] font-bold uppercase tracking-wider text-emerald-200 mb-2.5">
-              <Users className="w-3 h-3 text-emerald-300" />
-              <span className="px-1.5 py-0.5 rounded bg-gradient-to-r from-[#6730e3] to-[#2563eb] text-white font-extrabold leading-none">
-                IDC
-              </span>
-              Ledger CRM
-            </span>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-              Leads, Customers &amp; Parties
-            </h1>
-            <p className="text-sm text-slate-300/90 mt-1">
-              Track customer receivables, supplier payables, passbook entries, and send WhatsApp reminders.
-            </p>
-          </div>
+      {/* Royal Gradient + Festival/Ad Dynamic Hero Banner */}
+      <PageHeroBanner
+        badge="IDC Ledger CRM"
+        badgeIcon={<Users className="w-3 h-3" />}
+        title="Leads, Customers & Parties"
+        titleIcon={<Users className="w-4.5 h-4.5" />}
+        subtitle="Track customer receivables, supplier payables, passbook entries, and send WhatsApp reminders."
+        actions={
           <button
             onClick={() => setShowAddModal(true)}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white text-slate-900 hover:bg-slate-100 text-xs sm:text-sm font-bold shadow-lg transition-all active:scale-[0.98] cursor-pointer self-start sm:self-auto"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white text-slate-900 hover:bg-slate-100 text-xs sm:text-sm font-bold shadow-lg transition-all active:scale-[0.96] cursor-pointer"
           >
-            <Plus className="w-4 h-4 text-emerald-600" /> Add New Party
+            <Plus className="w-4 h-4 text-[#6730e3]" /> Add New Party
           </button>
-        </div>
-      </section>
+        }
+      />
 
       {/* IDC Ledger Summary Cards (Fixed Light Contrast) */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

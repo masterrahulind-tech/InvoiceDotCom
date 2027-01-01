@@ -8,7 +8,7 @@ interface NotificationRow {
   id: string;
   title: string;
   message: string;
-  type: "INFO" | "UPDATE" | "WARNING" | "PROMO";
+  type: "INFO" | "UPDATE" | "WARNING" | "PROMO" | "FESTIVAL" | "AD";
   targetVertical: string;
   targetProfileId: string | null;
   targetBusinessName: string | null;
@@ -30,6 +30,8 @@ const TYPE_STYLE: Record<string, string> = {
   INFO: "bg-blue-50 text-blue-700 border-blue-200",
   WARNING: "bg-amber-50 text-amber-800 border-amber-200",
   PROMO: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  FESTIVAL: "bg-orange-50 text-orange-800 border-orange-200",
+  AD: "bg-violet-50 text-violet-800 border-violet-200",
 };
 
 function NotificationsContent() {
@@ -50,6 +52,7 @@ function NotificationsContent() {
     targetProfileId: presetTenant,
     ctaLabel: "",
     ctaUrl: "",
+    imageUrl: "",
   });
 
   const load = async () => {
@@ -76,12 +79,16 @@ function NotificationsContent() {
     e.preventDefault();
     setSending(true);
     try {
+      const finalMessage =
+        (form.type === "FESTIVAL" || form.type === "AD") && form.imageUrl.trim()
+          ? `[img:${form.imageUrl.trim()}] ${form.message.trim()}`
+          : form.message;
       const res = await fetch("/api/admin/notifications", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title: form.title,
-          message: form.message,
+          message: finalMessage,
           type: form.type,
           targetVertical: form.audience === "TENANT" ? "ALL" : form.audience,
           targetProfileId: form.audience === "TENANT" ? form.targetProfileId || null : null,
@@ -93,7 +100,7 @@ function NotificationsContent() {
         const err = await res.json().catch(() => ({}));
         throw new Error(err.error || "Failed to send");
       }
-      setForm((p) => ({ ...p, title: "", message: "", ctaLabel: "", ctaUrl: "" }));
+      setForm((p) => ({ ...p, title: "", message: "", ctaLabel: "", ctaUrl: "", imageUrl: "" }));
       await load();
       notify("Notification pushed live to tenant bell!");
     } catch (err) {
@@ -154,6 +161,8 @@ function NotificationsContent() {
                 <option value="INFO">Announcement</option>
                 <option value="WARNING">Billing / Alert</option>
                 <option value="PROMO">Plan Offer</option>
+                <option value="FESTIVAL">Festival Animated Banner</option>
+                <option value="AD">Sponsored Ad Banner</option>
               </select>
             </div>
             <div>
@@ -193,12 +202,33 @@ function NotificationsContent() {
             <label className="block font-bold text-slate-600 mb-1">Title *</label>
             <input
               required
-              placeholder="e.g. New Best Seller Tag & Photo Menu Live!"
+              placeholder={
+                form.type === "FESTIVAL"
+                  ? "e.g. [diwali] Happy Diwali! Flat 20% Off Annual Plans"
+                  : form.type === "AD"
+                  ? "e.g. [sponsored_ad] Print GST Bills Faster with Thermal Printer"
+                  : "e.g. New Best Seller Tag & Photo Menu Live!"
+              }
               value={form.title}
               onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))}
               className="w-full h-10 px-3.5 rounded-xl border border-slate-200 text-sm font-semibold focus:border-indigo-500 focus:outline-none"
             />
           </div>
+
+          {(form.type === "FESTIVAL" || form.type === "AD") && (
+            <div className="text-xs">
+              <label className="block font-bold text-slate-600 mb-1">
+                Realistic Background Image URL (Optional)
+              </label>
+              <input
+                type="url"
+                placeholder="https://images.unsplash.com/..."
+                value={form.imageUrl}
+                onChange={(e) => setForm((p) => ({ ...p, imageUrl: e.target.value }))}
+                className="w-full h-10 px-3.5 rounded-xl border border-slate-200 text-xs font-medium focus:border-indigo-500 focus:outline-none"
+              />
+            </div>
+          )}
 
           <div className="text-xs">
             <label className="block font-bold text-slate-600 mb-1">Message *</label>

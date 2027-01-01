@@ -13,7 +13,7 @@ export default async function AdminLayout({
   const user = await getCurrentUser();
 
   if (!user) {
-    redirect("/login");
+    redirect("/super-admin");
   }
 
   const dbUser = await prisma.user.findUnique({

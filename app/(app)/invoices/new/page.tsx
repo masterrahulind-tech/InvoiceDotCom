@@ -18,6 +18,8 @@ import {
 } from "lucide-react";
 import { usePhysicalBarcodeScanner } from "@/lib/usePhysicalBarcodeScanner";
 import { useScannerStore } from "@/lib/store/useScannerStore";
+import { PageHeroBanner } from "@/components/PageHeroBanner";
+import { HAPTIC_DETENT_CLASS, RollingNumber } from "@/components/ui/MotionPrimitives";
 
 const round2 = (num: number) => Math.round((num + Number.EPSILON) * 100) / 100;
 
@@ -734,13 +736,14 @@ function InvoiceBuilderForm() {
       <div className="xl:col-span-5 sticky top-8 space-y-6">
         
         {/* Dynamic Summary Card */}
-        <div className="bg-gradient-to-b from-slate-900 to-slate-800 rounded-3xl p-1 shadow-2xl shadow-indigo-900/20 overflow-hidden">
-          <div className="p-6 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] bg-opacity-10 relative">
+        <div className="bg-gradient-to-br from-[#1e0b4b] via-[#311b92] to-[#1d4ed8] rounded-3xl p-1 shadow-2xl shadow-indigo-950/25 border border-white/10 overflow-hidden">
+          <div className="p-6 relative">
+            <div className="pointer-events-none absolute -top-12 -right-12 w-40 h-40 rounded-full bg-fuchsia-500/25 blur-2xl" />
             <div className="absolute top-0 right-0 p-6 opacity-10">
               <Receipt className="w-24 h-24 text-white" />
             </div>
             
-            <h2 className="text-white/60 text-[11px] font-bold uppercase tracking-widest mb-4">Invoice Summary</h2>
+            <h2 className="text-indigo-200/80 text-[11px] font-bold uppercase tracking-widest mb-4">Invoice Summary</h2>
             
             <div className="space-y-3 relative z-10">
               <div className="flex justify-between text-white/80 text-sm">
@@ -769,30 +772,35 @@ function InvoiceBuilderForm() {
               )}
             </div>
 
-            <div className="mt-6 pt-4 border-t border-white/10 flex justify-between items-end relative z-10">
-              <span className="text-white/60 text-xs font-bold uppercase tracking-wider">Grand Total</span>
-              <span className="text-4xl font-black text-white tracking-tight">₹{grandTotal.toLocaleString("en-IN", { maximumFractionDigits: 2 })}</span>
+            <div className="mt-6 pt-4 border-t border-white/15 flex justify-between items-end relative z-10">
+              <span className="text-indigo-200/80 text-xs font-bold uppercase tracking-wider">Grand Total</span>
+              <RollingNumber
+                value={grandTotal}
+                prefix="₹"
+                decimals={2}
+                className="text-4xl font-black text-white tracking-tight"
+              />
             </div>
           </div>
 
-          <div className="p-3 bg-white/5 backdrop-blur-md flex flex-col gap-3">
+          <div className="p-3 bg-white/10 backdrop-blur-md flex flex-col gap-3 rounded-b-[20px]">
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-                <CreditCard className="w-4 h-4 text-emerald-400" />
+                <CreditCard className="w-4 h-4 text-emerald-300" />
               </div>
               <input
                 type="number"
                 placeholder="Upfront Payment Received (₹)"
                 value={paidAmount}
                 onChange={(e) => setPaidAmount(e.target.value)}
-                className="w-full bg-white/10 border border-white/10 rounded-xl pl-10 pr-4 py-3 text-sm font-bold text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 transition-all"
+                className="w-full bg-white/10 border border-white/15 rounded-xl pl-10 pr-4 py-3 text-sm font-bold text-white placeholder:text-white/50 focus:outline-none focus:ring-2 focus:ring-white/30 transition-all"
               />
             </div>
             <button
               type="submit"
-              className="w-full py-4 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-500 hover:from-indigo-400 hover:to-purple-400 text-white font-extrabold text-sm shadow-[0_0_20px_rgba(99,102,241,0.3)] transition-all active:scale-[0.98] flex items-center justify-center gap-2"
+              className={`w-full py-3.5 rounded-xl bg-white hover:bg-slate-100 text-slate-900 font-extrabold text-sm shadow-lg flex items-center justify-center gap-2 cursor-pointer ${HAPTIC_DETENT_CLASS}`}
             >
-              <Receipt className="w-4 h-4" /> Generate {documentType} Now
+              <Receipt className="w-4 h-4 text-[#6730e3]" /> Generate {documentType} Now
             </button>
           </div>
         </div>
@@ -883,23 +891,22 @@ function InvoiceBuilderForm() {
 export default function NewGstInvoicePage() {
   return (
     <div className="max-w-[1400px] mx-auto pt-2 pb-12">
-      <div className="mb-8">
-        <Link href="/invoices" className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-400 hover:text-slate-800 uppercase tracking-widest transition-colors mb-4">
-          <ArrowLeft className="w-3.5 h-3.5" /> Back to Workspace
-        </Link>
-        <div className="flex items-end justify-between">
-          <div>
-            <h1 className="text-3xl font-black text-slate-900 tracking-tight flex items-center gap-3">
-              Billing Engine
-              <span className="px-2.5 py-1 rounded-lg text-[10px] font-black bg-indigo-50 text-indigo-600 border border-indigo-100 uppercase tracking-widest">
-                Pro
-              </span>
-            </h1>
-            <p className="text-sm font-medium text-slate-500 mt-1.5">
-              Keyboard-driven document creation with real-time tax compilation.
-            </p>
-          </div>
-        </div>
+      <div className="mb-6">
+        <PageHeroBanner
+          badge="Billing Engine · Pro"
+          badgeIcon={<Receipt className="w-3 h-3" />}
+          title="Billing Engine"
+          titleIcon={<Receipt className="w-4.5 h-4.5" />}
+          subtitle="Keyboard-driven document creation with real-time tax compilation."
+          actions={
+            <Link
+              href="/invoices"
+              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs sm:text-sm font-semibold ${HAPTIC_DETENT_CLASS}`}
+            >
+              <ArrowLeft className="w-4 h-4" /> Back to Invoices
+            </Link>
+          }
+        />
       </div>
 
       <Suspense fallback={

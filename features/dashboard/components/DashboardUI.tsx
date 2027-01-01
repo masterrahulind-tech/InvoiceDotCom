@@ -1,6 +1,9 @@
+"use client";
+
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import React from "react";
+import { HAPTIC_DETENT_CLASS, TiltCard } from "@/components/ui/MotionPrimitives";
 
 export function KpiCard({
   label,
@@ -26,11 +29,12 @@ export function KpiCard({
   href?: string;
 }) {
   const card = (
-    <div
-      className="group relative overflow-hidden bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 h-full"
-      onMouseEnter={(e) => (e.currentTarget.style.borderColor = borderHover + "66")}
-      onMouseLeave={(e) => (e.currentTarget.style.borderColor = "")}
-    >
+    <TiltCard className="h-full">
+      <div
+        className={`group relative overflow-hidden bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:shadow-lg transition-all duration-200 h-full ${HAPTIC_DETENT_CLASS}`}
+        onMouseEnter={(e) => (e.currentTarget.style.borderColor = borderHover + "66")}
+        onMouseLeave={(e) => (e.currentTarget.style.borderColor = "")}
+      >
       {/* Subtle top accent bar */}
       <div
         className="absolute top-0 left-0 right-0 h-[3px] opacity-0 group-hover:opacity-100 transition-opacity"
@@ -62,7 +66,8 @@ export function KpiCard({
         </div>
       </div>
       {sub && <div className="mt-3.5 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">{sub}</div>}
-    </div>
+      </div>
+    </TiltCard>
   );
 
   if (href) {

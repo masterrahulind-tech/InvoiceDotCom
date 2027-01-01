@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getActiveBusinessContext } from "@/lib/auth";
+import { recordTelemetry } from "@/lib/telemetry";
 
 const addItemsSchema = z.object({
   action: z.literal("kot"),
@@ -423,6 +424,18 @@ export async function POST(
         }
 
         return { order: updatedOrder, invoice };
+      });
+
+      await recordTelemetry({
+        userId: ctx.user.id,
+        businessProfileId: ctx.activeProfileId,
+        eventType: "PAYMENT",
+        request: req,
+        amount: settledResult.order.grandTotal,
+        metadata: {
+          orderNo: settledResult.order.orderNo,
+          paymentMode: settledResult.order.paymentMode,
+        },
       });
 
       return NextResponse.json(settledResult);

@@ -9,8 +9,14 @@
 @utility text-currency-display { font-size: 20px; line-height: 1; font-weight: 600; }
 
 @import "tailwindcss";
+@source not "../desktop";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+
+@keyframes progressSlide {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(220%); }
+}
 
 @custom-variant dark (&:is(.dark *));
 

@@ -2,12 +2,20 @@ import { NextResponse } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getActiveBusinessContext } from "@/lib/auth";
+import { checkServiceAccess } from "@/lib/server-entitlements";
 
 export async function GET(req: Request) {
   try {
     const ctx = await getActiveBusinessContext();
     if (!ctx) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const access = await checkServiceAccess(ctx.activeProfileId, "gst_reports");
+    if (!access.allowed) {
+      return NextResponse.json(
+        { error: `GST Reports module is locked on your ${access.planName} plan.`, code: "SERVICE_RESTRICTED" },
+        { status: 403 }
+      );
     }
 
     const { searchParams } = new URL(req.url);

@@ -1,0 +1,19 @@
+{
+  "serviceId": "restro-pos",
+  "appId": "com.invoicedotcom.restropos",
+  "productName": "IDC Restro POS",
+  "shortcutName": "IDC Restro POS",
+  "description": "InvoiceDotCom Restaurant Billing, Multi-Table POS, KDS & GST Suite",
+  "version": "1.0.0",
+  "baseUrl": "https://idc.saveragraphics.com",
+  "startPath": "/restaurant/pos",
+  "loginPath": "/login",
+  "registerPath": "/restro-pos/register",
+  "windowTitle": "IDC Restro POS — InvoiceDotCom",
+  "minWidth": 1024,
+  "minHeight": 680,
+  "accentColor": "#4f28c9",
+  "goldColor": "#c99b3b",
+  "bgColor": "#100f23",
+  "iconLetter": "R"
+}

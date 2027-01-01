@@ -6,7 +6,7 @@ import { requireSuperAdmin } from "@/lib/admin-auth";
 const createNotificationSchema = z.object({
   title: z.string().trim().min(2).max(120),
   message: z.string().trim().min(2).max(1000),
-  type: z.enum(["INFO", "UPDATE", "WARNING", "PROMO"]).default("UPDATE"),
+  type: z.enum(["INFO", "UPDATE", "WARNING", "PROMO", "FESTIVAL", "AD"]).default("UPDATE"),
   targetVertical: z.string().trim().min(1).max(40).default("ALL"),
   targetProfileId: z.string().trim().optional().nullable(),
   ctaLabel: z.string().trim().max(40).optional().nullable(),

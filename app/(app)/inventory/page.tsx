@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { PageHeroBanner } from "@/components/PageHeroBanner";
 import { Plus, Download, Camera, Package, AlertTriangle, CheckCircle2, IndianRupee } from "lucide-react";
 import { InventoryTable, type InventoryItemRecord } from "./_components/InventoryTable";
 import { BulkImportModal } from "./_components/BulkImportModal";
@@ -85,24 +86,18 @@ export default function InventoryPage() {
 
   return (
     <div className="space-y-6">
-      {/* Executive Hero Banner */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0f1117] via-[#171b2d] to-[#1e1b4b] p-6 sm:p-7 text-white shadow-xl border border-white/10">
-        <div className="pointer-events-none absolute -top-20 -right-20 w-72 h-72 rounded-full bg-indigo-500/25 blur-3xl" />
-        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-          <div>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[10px] font-bold uppercase tracking-wider text-indigo-200 mb-2.5">
-              <Package className="w-3 h-3 text-cyan-300" /> Stock &amp; Barcode Suite
-            </span>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">Inventory Catalog</h1>
-            <p className="text-sm text-slate-300/90 mt-1">
-              Manage SKUs, barcode labels, bulk imports, and real-time low-stock alerts.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
+      {/* Light Native + Festival/Ad Dynamic Hero Banner */}
+      <PageHeroBanner
+        badge="Stock & Barcode Suite"
+        badgeIcon={<Package className="w-3 h-3" />}
+        title="Inventory Catalog"
+        titleIcon={<Package className="w-4.5 h-4.5" />}
+        subtitle="Manage SKUs, barcode labels, bulk imports, and real-time low-stock alerts."
+        actions={
+          <>
             <button
               onClick={() => setIsBulkModalOpen(true)}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs sm:text-sm font-semibold cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs sm:text-sm font-semibold transition-all active:scale-[0.96] cursor-pointer"
             >
               <Download className="w-4 h-4" /> Bulk Import
             </button>
@@ -113,7 +108,7 @@ export default function InventoryPage() {
                   setIsAddModalOpen(true);
                 })
               }
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs sm:text-sm font-semibold cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs sm:text-sm font-semibold transition-all active:scale-[0.96] cursor-pointer"
               title="Scan Barcode to Add"
             >
               <Camera className="w-4 h-4" /> Scan
@@ -124,13 +119,13 @@ export default function InventoryPage() {
                 setEditingItem(null);
                 setIsAddModalOpen(true);
               }}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white text-slate-900 hover:bg-slate-100 text-xs sm:text-sm font-bold shadow-lg cursor-pointer"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white text-slate-900 hover:bg-slate-100 text-xs sm:text-sm font-bold shadow-lg transition-all active:scale-[0.96] cursor-pointer"
             >
               <Plus className="w-4 h-4 text-[#6730e3]" /> Add Item
             </button>
-          </div>
-        </div>
-      </section>
+          </>
+        }
+      />
 
       {/* KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">

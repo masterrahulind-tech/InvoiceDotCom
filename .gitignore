@@ -41,3 +41,9 @@ yarn-error.log*
 next-env.d.ts
 
 /lib/generated/prisma
+
+# desktop installer build artifacts
+/desktop/node_modules
+/desktop/dist
+/desktop/core/service-config.json
+/desktop/build-config.json

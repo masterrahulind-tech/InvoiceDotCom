@@ -79,26 +79,36 @@ model BusinessProfile {
 }
 
 model SubscriptionPlan {
-  id            String               @id @default(uuid())
-  name          String
-  priceMonthly  Float
-  priceYearly   Float
-  features      String
-  active        Boolean              @default(true)
-  createdAt     DateTime             @default(now())
-  subscriptions TenantSubscription[]
+  id                  String               @id @default(uuid())
+  name                String
+  priceMonthly        Float
+  priceYearly         Float
+  features            String
+  serviceKeys         String               @default("[]")
+  businessCategory    String               @default("ALL")
+  invoiceLimitMonthly Int                  @default(0)
+  invoiceLimitYearly  Int                  @default(0)
+  maxUsers            Int                  @default(1)
+  active              Boolean              @default(true)
+  createdAt           DateTime             @default(now())
+  subscriptions       TenantSubscription[]
 }
 
 model TenantSubscription {
-  id                String           @id @default(uuid())
-  businessProfileId String           @unique
-  planId            String
-  status            String           @default("active")
-  currentPeriodEnd  DateTime?
-  cancelAtPeriodEnd Boolean          @default(false)
-  createdAt         DateTime         @default(now())
-  businessProfile   BusinessProfile  @relation(fields: [businessProfileId], references: [id], onDelete: Cascade)
-  plan              SubscriptionPlan @relation(fields: [planId], references: [id])
+  id                         String           @id @default(uuid())
+  businessProfileId          String           @unique
+  planId                     String
+  status                     String           @default("active")
+  currentPeriodEnd           DateTime?
+  cancelAtPeriodEnd          Boolean          @default(false)
+  customServices             String?
+  restrictedServices         String?
+  customInvoiceLimitMonthly  Int?
+  customInvoiceLimitYearly   Int?
+  customMaxUsers             Int?
+  createdAt                  DateTime         @default(now())
+  businessProfile            BusinessProfile  @relation(fields: [businessProfileId], references: [id], onDelete: Cascade)
+  plan                       SubscriptionPlan @relation(fields: [planId], references: [id])
 }
 
 model BusinessMember {
@@ -322,6 +332,23 @@ model ActivityLog {
   actor     String?
   timestamp DateTime @default(now())
   invoice   Invoice  @relation(fields: [invoiceId], references: [id])
+}
+
+model ClientTelemetry {
+  id                String   @id @default(uuid())
+  userId            String?
+  businessProfileId String?
+  eventType         String   // LOGIN | SIGNUP | PAYMENT | POS_ORDER | SUBSCRIPTION
+  ipAddress         String?
+  deviceName        String?
+  location          String?
+  userAgent         String?
+  amount            Float?
+  metadata          String?
+  createdAt         DateTime @default(now())
+
+  @@index([businessProfileId, createdAt])
+  @@index([userId, createdAt])
 }
 
 // ============================================================

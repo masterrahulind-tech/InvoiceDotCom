@@ -62,8 +62,11 @@ export async function proxy(request: NextRequest) {
   );
 
   if (isProtectedRoute && !isAuthenticated) {
-    const loginUrl = new URL("/login", request.url);
-    loginUrl.searchParams.set("redirect", pathname);
+    const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
+    const loginUrl = new URL(isAdminRoute ? "/super-admin" : "/login", request.url);
+    if (!isAdminRoute) {
+      loginUrl.searchParams.set("redirect", pathname);
+    }
     return NextResponse.redirect(loginUrl);
   }
 

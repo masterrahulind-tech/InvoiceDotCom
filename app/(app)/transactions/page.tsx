@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { PageHeroBanner } from "@/components/PageHeroBanner";
 import {
   Wallet,
   ArrowDownRight,
@@ -92,25 +93,18 @@ export default function TransactionsPage() {
 
   return (
     <div className="space-y-6">
-      {/* Hero Banner */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0f1117] via-[#171b2d] to-[#1e1b4b] p-6 sm:p-7 text-white shadow-xl border border-white/10">
-        <div className="pointer-events-none absolute -top-20 -right-20 w-72 h-72 rounded-full bg-emerald-500/20 blur-3xl" />
-        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-          <div>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[10px] font-bold uppercase tracking-wider text-emerald-200 mb-2.5">
-              <ArrowLeftRight className="w-3 h-3 text-emerald-300" /> Cashflow Ledger
-            </span>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-              Transactions Ledger
-            </h1>
-            <p className="text-sm text-slate-300/90 mt-1">
-              Monitor every inflow and outflow across rent, brokerage, taxes, and expenses.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2.5">
+      {/* Light Native + Festival/Ad Dynamic Hero Banner */}
+      <PageHeroBanner
+        badge="Cashflow Ledger"
+        badgeIcon={<ArrowLeftRight className="w-3 h-3" />}
+        title="Transactions Ledger"
+        titleIcon={<ArrowLeftRight className="w-4.5 h-4.5" />}
+        subtitle="Monitor every inflow and outflow across rent, brokerage, taxes, and expenses."
+        actions={
+          <>
             <button
               onClick={exportCsv}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs sm:text-sm font-semibold cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs sm:text-sm font-semibold transition-all active:scale-[0.96] cursor-pointer"
             >
               <Download className="w-4 h-4" /> Export
             </button>
@@ -119,7 +113,7 @@ export default function TransactionsPage() {
                 setCategory("Utility");
                 setModalType("out");
               }}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/35 text-rose-100 text-xs sm:text-sm font-bold cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-500/25 hover:bg-rose-500/35 border border-rose-300/40 text-rose-100 text-xs sm:text-sm font-bold transition-all active:scale-[0.96] cursor-pointer"
             >
               <ArrowUpRight className="w-4 h-4" /> Money Out
             </button>
@@ -128,13 +122,13 @@ export default function TransactionsPage() {
                 setCategory("Rent");
                 setModalType("in");
               }}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white text-slate-900 hover:bg-slate-100 text-xs sm:text-sm font-bold shadow-lg cursor-pointer"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white text-slate-900 hover:bg-slate-100 text-xs sm:text-sm font-bold shadow-lg transition-all active:scale-[0.96] cursor-pointer"
             >
               <ArrowDownRight className="w-4 h-4 text-emerald-600" /> Money In
             </button>
-          </div>
-        </div>
-      </section>
+          </>
+        }
+      />
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

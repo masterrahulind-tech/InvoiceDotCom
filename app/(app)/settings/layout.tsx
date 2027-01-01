@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Building, Users, MapPin, CreditCard, SlidersHorizontal } from "lucide-react";
+import { PageHeroBanner } from "@/components/PageHeroBanner";
 
 const TABS = [
   { href: "/settings/profile", label: "Business Profile", icon: Building },
@@ -20,21 +21,14 @@ export default function SettingsLayout({
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      {/* Executive Header Banner */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0f1117] via-[#171b2d] to-[#1e1b4b] p-6 sm:p-7 text-white shadow-xl border border-white/10">
-        <div className="pointer-events-none absolute -top-20 -right-20 w-72 h-72 rounded-full bg-indigo-500/25 blur-3xl" />
-        <div className="relative z-10">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[10px] font-bold uppercase tracking-wider text-indigo-200 mb-2.5">
-            <SlidersHorizontal className="w-3 h-3 text-cyan-300" /> Workspace Configuration
-          </span>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-            Organization Settings
-          </h1>
-          <p className="text-sm text-slate-300/90 mt-1">
-            Configure your business profile, payment QR/bank details, team access, and branches.
-          </p>
-        </div>
-      </section>
+      {/* Light Native + Festival/Ad Dynamic Hero Banner */}
+      <PageHeroBanner
+        badge="Workspace Configuration"
+        badgeIcon={<SlidersHorizontal className="w-3 h-3" />}
+        title="Organization Settings"
+        titleIcon={<SlidersHorizontal className="w-4.5 h-4.5" />}
+        subtitle="Configure your business profile, payment QR/bank details, team access, and branches."
+      />
 
       {/* Pill Navigation Tabs */}
       <div className="bg-white rounded-2xl p-2 border border-slate-200/80 shadow-xs overflow-x-auto no-scrollbar">

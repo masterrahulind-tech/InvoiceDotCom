@@ -13,6 +13,11 @@ const updateTenantSchema = z.object({
         .default("active"),
       periodDays: z.number().int().min(1).max(3650).optional(),
       cancelAtPeriodEnd: z.boolean().optional(),
+      customServices: z.array(z.string().trim().min(1)).max(30).optional(),
+      restrictedServices: z.array(z.string().trim().min(1)).max(30).optional(),
+      customInvoiceLimitMonthly: z.number().int().min(0).nullable().optional(),
+      customInvoiceLimitYearly: z.number().int().min(0).nullable().optional(),
+      customMaxUsers: z.number().int().min(0).nullable().optional(),
     })
     .optional(),
 });
@@ -40,7 +45,29 @@ export async function GET(
     return NextResponse.json({ error: "Tenant not found" }, { status: 404 });
   }
 
-  return NextResponse.json({ tenant });
+  const [telemetry, payments] = await Promise.all([
+    prisma.clientTelemetry.findMany({
+      where: {
+        OR: [{ businessProfileId: id }, { userId: tenant.userId }],
+      },
+      orderBy: { createdAt: "desc" },
+      take: 25,
+    }),
+    prisma.payment.findMany({
+      where: { invoice: { businessProfileId: id } },
+      orderBy: { paidAt: "desc" },
+      take: 15,
+      select: {
+        id: true,
+        amount: true,
+        mode: true,
+        transactionRef: true,
+        paidAt: true,
+      },
+    }),
+  ]);
+
+  return NextResponse.json({ tenant, telemetry, payments });
 }
 
 export async function PATCH(
@@ -104,6 +131,28 @@ export async function PATCH(
             : existing.subscription?.currentPeriodEnd ??
               new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 
+          const customJson =
+            subscription.customServices !== undefined
+              ? JSON.stringify(subscription.customServices)
+              : existing.subscription?.customServices ?? null;
+          const restrictedJson =
+            subscription.restrictedServices !== undefined
+              ? JSON.stringify(subscription.restrictedServices)
+              : existing.subscription?.restrictedServices ?? null;
+
+          const customMonthLimit =
+            subscription.customInvoiceLimitMonthly !== undefined
+              ? subscription.customInvoiceLimitMonthly
+              : existing.subscription?.customInvoiceLimitMonthly ?? null;
+          const customYearLimit =
+            subscription.customInvoiceLimitYearly !== undefined
+              ? subscription.customInvoiceLimitYearly
+              : existing.subscription?.customInvoiceLimitYearly ?? null;
+          const customUserLimit =
+            subscription.customMaxUsers !== undefined
+              ? subscription.customMaxUsers
+              : existing.subscription?.customMaxUsers ?? null;
+
           await tx.tenantSubscription.upsert({
             where: { businessProfileId: id },
             update: {
@@ -111,6 +160,11 @@ export async function PATCH(
               status: subscription.status,
               currentPeriodEnd,
               cancelAtPeriodEnd: subscription.cancelAtPeriodEnd ?? false,
+              customServices: customJson,
+              restrictedServices: restrictedJson,
+              customInvoiceLimitMonthly: customMonthLimit,
+              customInvoiceLimitYearly: customYearLimit,
+              customMaxUsers: customUserLimit,
             },
             create: {
               businessProfileId: id,
@@ -118,6 +172,11 @@ export async function PATCH(
               status: subscription.status,
               currentPeriodEnd,
               cancelAtPeriodEnd: subscription.cancelAtPeriodEnd ?? false,
+              customServices: customJson,
+              restrictedServices: restrictedJson,
+              customInvoiceLimitMonthly: customMonthLimit,
+              customInvoiceLimitYearly: customYearLimit,
+              customMaxUsers: customUserLimit,
             },
           });
         }

@@ -30,6 +30,22 @@ import {
   FileSpreadsheet,
 } from "lucide-react";
 
+interface DesktopPrinterInfo {
+  name: string;
+  displayName: string;
+  isDefault: boolean;
+}
+
+declare global {
+  interface Window {
+    idcDesktop?: {
+      isDesktop: boolean;
+      getPrinters: () => Promise<DesktopPrinterInfo[]>;
+      printSilent: (options?: { deviceName?: string; silent?: boolean }) => Promise<{ ok: boolean; error?: string | null }>;
+    };
+  }
+}
+
 interface MenuCategory {
   id: string;
   name: string;
@@ -280,6 +296,7 @@ function PosContent() {
   const [newTableSeats, setNewTableSeats] = useState(4);
 
   // Printer draft form
+  const [desktopPrinters, setDesktopPrinters] = useState<DesktopPrinterInfo[]>([]);
   const [printerDraft, setPrinterDraft] = useState({
     printerName: "Default Thermal Printer",
     printerPaperSize: "3in" as "2in" | "3in",
@@ -287,6 +304,29 @@ function PosContent() {
     printerExtraLines: 2,
     isDefault: true,
   });
+
+  useEffect(() => {
+    if (showPrinterDrawer && typeof window !== "undefined" && window.idcDesktop?.isDesktop) {
+      window.idcDesktop
+        .getPrinters()
+        .then((list) => setDesktopPrinters(list || []))
+        .catch(() => {});
+    }
+  }, [showPrinterDrawer]);
+
+  const triggerReceiptPrint = useCallback(() => {
+    if (typeof window !== "undefined" && window.idcDesktop?.isDesktop) {
+      const targetPrinter =
+        settings.printerName && settings.printerName !== "Default Thermal Printer"
+          ? settings.printerName
+          : undefined;
+      window.setTimeout(() => {
+        void window.idcDesktop?.printSilent({ deviceName: targetPrinter, silent: true });
+      }, 220);
+      return;
+    }
+    window.setTimeout(() => window.print(), 220);
+  }, [settings.printerName]);
 
   const activeTab = useMemo(
     () => tabs.find((t) => t.tabId === activeTabId) || tabs[0],
@@ -959,7 +999,7 @@ function PosContent() {
       await loadAll();
 
       if (printAfter) {
-        window.setTimeout(() => window.print(), 220);
+        triggerReceiptPrint();
       } else {
         setShowSettledModal(true);
       }
@@ -1009,7 +1049,7 @@ function PosContent() {
       paymentMode: o.paymentMode || "cash",
       loyaltyEarned: 0,
     });
-    window.setTimeout(() => window.print(), 200);
+    triggerReceiptPrint();
   };
 
   return (
@@ -2263,6 +2303,47 @@ function PosContent() {
 
               <div className="space-y-2.5">
                 <div className="text-xs font-extrabold text-[#5a5449]">Available Printer(s)</div>
+                {desktopPrinters.length > 0 && (
+                  <div className="space-y-2">
+                    {desktopPrinters.map((dp) => {
+                      const active = printerDraft.printerName === dp.name;
+                      return (
+                        <button
+                          key={dp.name}
+                          type="button"
+                          onClick={() =>
+                            setPrinterDraft((p) => ({
+                              ...p,
+                              printerName: dp.name,
+                              isDefault: dp.isDefault,
+                            }))
+                          }
+                          className={`w-full text-left rounded-2xl border p-3 flex items-center gap-2.5 transition cursor-pointer ${
+                            active
+                              ? "border-2 border-[#4f28c9] bg-[#f3f0ff]"
+                              : "border-[#e6e0d4] bg-white hover:border-[#4f28c9]"
+                          }`}
+                        >
+                          <span
+                            className={`w-4 h-4 rounded-full shrink-0 ${
+                              active
+                                ? "border-4 border-[#4f28c9] bg-white"
+                                : "border-2 border-slate-300 bg-white"
+                            }`}
+                          />
+                          <span className="text-xs font-bold text-[#100f23] truncate flex-1">
+                            {dp.displayName}
+                          </span>
+                          {dp.isDefault && (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
+                              System Default
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
                 <div className="rounded-2xl border-2 border-[#4f28c9] bg-[#f3f0ff] p-3.5 space-y-3">
                   <div className="flex items-center gap-2.5">
                     <span className="w-4 h-4 rounded-full border-4 border-[#4f28c9] bg-white shrink-0" />
@@ -2522,7 +2603,7 @@ function PosContent() {
             </div>
             <div className="grid grid-cols-2 gap-2.5">
               <button
-                onClick={() => window.print()}
+                onClick={() => triggerReceiptPrint()}
                 className="h-10 rounded-xl border border-[#dfd9cb] bg-white text-xs font-bold text-[#100f23] flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Printer className="w-4 h-4" /> Print Bill
