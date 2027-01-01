@@ -25,7 +25,7 @@ export const metadata: Metadata = {
     siteName: SITE_FULL_NAME,
     images: [
       {
-        url: "/og-image.png",
+        url: "/og-image.png?v=20270102",
         width: 1200,
         height: 630,
         alt: `${SITE_FULL_NAME} — GST Billing, Invoice, Inventory & Accounting Suite`,
@@ -36,7 +36,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: `${SITE_FULL_NAME} — GST Billing, Invoice & Accounting Suite`,
     description: SITE_DESCRIPTION,
-    images: ["/og-image.png"],
+    images: ["/og-image.png?v=20270102"],
   },
 };
 
@@ -51,7 +51,7 @@ const LANDING_JSON_LD = {
       url: SITE_URL,
       logo: {
         "@type": "ImageObject",
-        url: `${SITE_URL}/og-image.png`,
+        url: `${SITE_URL}/og-image.png?v=20270102`,
       },
       description: SITE_DESCRIPTION,
       email: SITE_CONTACT.email,

@@ -20,7 +20,7 @@ export const metadata: Metadata = {
       "Practical playbooks from IDC (InvoiceDotCom) on GST billing, e-invoicing, inventory sync, and faster payment cycles.",
     images: [
       {
-        url: "/og-image.png",
+        url: "/og-image.png?v=20270102",
         width: 1200,
         height: 630,
         alt: `${SITE_FULL_NAME} Resources & GST Guides`,

@@ -48,7 +48,7 @@ export const metadata: Metadata = {
     description: SITE_DESCRIPTION,
     images: [
       {
-        url: "/og-image.png",
+        url: "/og-image.png?v=20270102",
         width: 1200,
         height: 630,
         alt: `${SITE_FULL_NAME} — GST Billing, Invoice, Inventory & Accounting Suite`,
@@ -59,7 +59,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: `${SITE_FULL_NAME} — GST Billing, Invoice & Accounting Suite`,
     description: SITE_DESCRIPTION,
-    images: ["/og-image.png"],
+    images: ["/og-image.png?v=20270102"],
   },
   robots: {
     index: true,
