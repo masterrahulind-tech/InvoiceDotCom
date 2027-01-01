@@ -20,7 +20,7 @@ export default function RefundPolicyPage() {
       title="Refund & Cancellation Policy"
       badge="Billing Policy"
       subtitle={`Straightforward rules for cancellations, duplicate charges, and refunds on ${SITE_FULL_NAME}.`}
-      lastUpdated="December 31, 2026"
+      lastUpdated="January 2, 2027"
       activePath="/refund-policy"
     >
       <section>

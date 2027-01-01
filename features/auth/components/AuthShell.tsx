@@ -39,17 +39,19 @@ export function GoogleLogo({ size = 18 }: { size?: number }) {
 export function GoogleAuthButton({
   label = "Continue with Google",
   redirect = "/dashboard",
+  mode = "login",
   onClickStart,
   loading = false,
 }: {
   label?: string;
   redirect?: string;
+  mode?: "login" | "signup";
   onClickStart?: () => void;
   loading?: boolean;
 }) {
   const handleClick = () => {
     onClickStart?.();
-    const url = `/api/auth/google?redirect=${encodeURIComponent(redirect)}`;
+    const url = `/api/auth/google?redirect=${encodeURIComponent(redirect)}&mode=${mode}`;
     window.location.href = url;
   };
 
@@ -389,27 +391,15 @@ export function AuthShell({
             style={{
               display: "inline-flex",
               alignItems: "center",
-              gap: 10,
               textDecoration: "none",
-              color: "#0f172a",
             }}
           >
-            <div
-              style={{
-                width: 36,
-                height: 36,
-                borderRadius: 10,
-                background: "linear-gradient(135deg, #6730e3 0%, #2563eb 100%)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Receipt size={18} color="#fff" />
-            </div>
-            <span style={{ fontSize: 17, fontWeight: 800 }}>
-              Invoice<span style={{ fontWeight: 400, color: "#6730e3" }}>DotCom</span>
-            </span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/invoicedotcom-logo.png"
+              alt="InvoiceDotCom"
+              style={{ height: 34, width: "auto", objectFit: "contain", display: "block" }}
+            />
           </Link>
           <Link
             href="/"

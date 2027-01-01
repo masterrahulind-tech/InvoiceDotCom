@@ -118,6 +118,12 @@ export function RestroDirectRegisterView({ plans, loggedInUser }: Props) {
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || "Registration failed. Please verify your details.");
+        if (res.status === 409 || data.alreadyRegistered) {
+          const target = `/login?identifier=${encodeURIComponent(identifier.trim())}&notice=already_registered`;
+          window.setTimeout(() => {
+            router.replace(target);
+          }, 900);
+        }
         return;
       }
 
@@ -224,6 +230,7 @@ export function RestroDirectRegisterView({ plans, loggedInUser }: Props) {
                 <GoogleAuthButton
                   label="Continue with Google for Restro POS"
                   redirect="/restro-pos/register"
+                  mode="signup"
                   loading={googleLoading}
                   onClickStart={() => setGoogleLoading(true)}
                 />

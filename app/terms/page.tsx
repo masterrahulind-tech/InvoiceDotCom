@@ -21,7 +21,7 @@ export default function TermsOfServicePage() {
       title="Terms of Service"
       badge="Terms & Conditions"
       subtitle={`Please review the rules and responsibilities governing access to ${SITE_FULL_NAME}.`}
-      lastUpdated="December 31, 2026"
+      lastUpdated="January 2, 2027"
       activePath="/terms"
     >
       <section>

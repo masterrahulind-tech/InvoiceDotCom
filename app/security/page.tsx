@@ -20,7 +20,7 @@ export default function SecurityPolicyPage() {
       title="Security & Data Protection"
       badge="Security Policy"
       subtitle={`Technical and organizational safeguards protecting every workspace on ${SITE_FULL_NAME}.`}
-      lastUpdated="December 31, 2026"
+      lastUpdated="January 2, 2027"
       activePath="/security"
     >
       <section>

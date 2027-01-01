@@ -19,13 +19,15 @@
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="InvoiceDotCom (IDC)">
     <meta property="og:title" content="InvoiceDotCom (IDC) — GST Billing, Inventory &amp; Accounting Suite">
-    <meta property="og:description" content="GST-compliant invoicing, Restaurant POS, KDS, Inventory, and Party Ledger for modern Indian enterprises.">
+    <meta property="og:description"
+        content="GST-compliant invoicing, Restaurant POS, KDS, Inventory, and Party Ledger for modern Indian enterprises.">
     <meta property="og:url" content="https://idc.saveragraphics.com/">
-    <meta property="og:image" content="https://idc.saveragraphics.com/invoicedotcom-logo.png">
+    <meta property="og:image" content="https://idc.saveragraphics.com/og-image.png">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="InvoiceDotCom (IDC) — GST Billing, Inventory &amp; Accounting Suite">
-    <meta name="twitter:description" content="GST-compliant invoicing, Restaurant POS, KDS, Inventory, and Party Ledger for modern Indian enterprises.">
-    <meta name="twitter:image" content="https://idc.saveragraphics.com/invoicedotcom-logo.png">
+    <meta name="twitter:description"
+        content="GST-compliant invoicing, Restaurant POS, KDS, Inventory, and Party Ledger for modern Indian enterprises.">
+    <meta name="twitter:image" content="https://idc.saveragraphics.com/og-image.png">
 
     <title>InvoiceDotCom (IDC) — GST Billing, Inventory &amp; Accounting Suite</title>
 
@@ -2169,10 +2171,10 @@
             color: #0f172a;
         }
 
-        #idc-ft-all:checked ~ .idc-suite-tabs label[for="idc-ft-all"],
-        #idc-ft-billing:checked ~ .idc-suite-tabs label[for="idc-ft-billing"],
-        #idc-ft-auto:checked ~ .idc-suite-tabs label[for="idc-ft-auto"],
-        #idc-ft-growth:checked ~ .idc-suite-tabs label[for="idc-ft-growth"] {
+        #idc-ft-all:checked~.idc-suite-tabs label[for="idc-ft-all"],
+        #idc-ft-billing:checked~.idc-suite-tabs label[for="idc-ft-billing"],
+        #idc-ft-auto:checked~.idc-suite-tabs label[for="idc-ft-auto"],
+        #idc-ft-growth:checked~.idc-suite-tabs label[for="idc-ft-growth"] {
             background: linear-gradient(135deg, #6730e3 0%, #2563eb 100%);
             color: #ffffff;
             box-shadow: 0 6px 18px rgba(103, 48, 227, 0.28);
@@ -2184,9 +2186,9 @@
             gap: 18px;
         }
 
-        #idc-ft-billing:checked ~ .idc-suite-grid .idc-feat-card:not([data-cat="billing"]),
-        #idc-ft-auto:checked ~ .idc-suite-grid .idc-feat-card:not([data-cat="auto"]),
-        #idc-ft-growth:checked ~ .idc-suite-grid .idc-feat-card:not([data-cat="growth"]) {
+        #idc-ft-billing:checked~.idc-suite-grid .idc-feat-card:not([data-cat="billing"]),
+        #idc-ft-auto:checked~.idc-suite-grid .idc-feat-card:not([data-cat="auto"]),
+        #idc-ft-growth:checked~.idc-suite-grid .idc-feat-card:not([data-cat="growth"]) {
             display: none;
         }
 
@@ -2230,12 +2232,41 @@
             transform: scale(1.08);
         }
 
-        .idc-feat-icon.violet { background: #f3f0ff; color: #6730e3; border: 1px solid #e0d5ff; }
-        .idc-feat-icon.blue { background: #eff6ff; color: #2563eb; border: 1px solid #bfdbfe; }
-        .idc-feat-icon.emerald { background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0; }
-        .idc-feat-icon.amber { background: #fff7ed; color: #d97706; border: 1px solid #fed7aa; }
-        .idc-feat-icon.rose { background: #fff1f2; color: #e11d48; border: 1px solid #fecdd3; }
-        .idc-feat-icon.cyan { background: #ecfeff; color: #0891b2; border: 1px solid #a5f3fc; }
+        .idc-feat-icon.violet {
+            background: #f3f0ff;
+            color: #6730e3;
+            border: 1px solid #e0d5ff;
+        }
+
+        .idc-feat-icon.blue {
+            background: #eff6ff;
+            color: #2563eb;
+            border: 1px solid #bfdbfe;
+        }
+
+        .idc-feat-icon.emerald {
+            background: #ecfdf5;
+            color: #059669;
+            border: 1px solid #a7f3d0;
+        }
+
+        .idc-feat-icon.amber {
+            background: #fff7ed;
+            color: #d97706;
+            border: 1px solid #fed7aa;
+        }
+
+        .idc-feat-icon.rose {
+            background: #fff1f2;
+            color: #e11d48;
+            border: 1px solid #fecdd3;
+        }
+
+        .idc-feat-icon.cyan {
+            background: #ecfeff;
+            color: #0891b2;
+            border: 1px solid #a5f3fc;
+        }
 
         .idc-feat-cat {
             padding: 3px 9px;
@@ -2279,6 +2310,7 @@
                 margin-top: 48px;
                 padding-top: 44px;
             }
+
             .idc-suite-tabs {
                 flex-wrap: nowrap;
                 overflow-x: auto;
@@ -2286,11 +2318,16 @@
                 max-width: 100%;
                 scrollbar-width: none;
             }
-            .idc-suite-tabs::-webkit-scrollbar { display: none; }
+
+            .idc-suite-tabs::-webkit-scrollbar {
+                display: none;
+            }
+
             .idc-suite-grid {
                 grid-template-columns: 1fr;
                 gap: 14px;
             }
+
             .idc-feat-card {
                 padding: 18px 16px;
             }
@@ -2366,22 +2403,26 @@
                 margin-bottom: 0 !important;
                 padding: 0 12px 18px 12px !important;
             }
+
             .subscribe-wrap .subscribe-form-footer {
                 position: relative !important;
                 top: auto !important;
                 bottom: auto !important;
                 margin-top: 8px !important;
             }
+
             .subscribe-form-footer #email-footer {
                 padding: 10px 14px !important;
                 font-size: 13px !important;
                 height: 42px !important;
             }
+
             .subscribe-form-footer #submit-footer {
                 height: 42px !important;
                 padding: 0 18px !important;
                 font-size: 12.5px !important;
             }
+
             .footer-section .footer-top {
                 padding-top: 56px !important;
             }
@@ -2405,10 +2446,11 @@
                 <button class="navbar-toggler" type="button" data-bs-toggle="collapse"
                     data-bs-target="#navbarSupportedContent" aria-controls="navbarSupportedContent"
                     aria-expanded="false" aria-label="Toggle navigation">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <line x1="4" x2="20" y1="6" y2="6"/>
-                        <line x1="4" x2="20" y1="12" y2="12"/>
-                        <line x1="4" x2="20" y1="18" y2="18"/>
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2"
+                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="4" x2="20" y1="6" y2="6" />
+                        <line x1="4" x2="20" y1="12" y2="12" />
+                        <line x1="4" x2="20" y1="18" y2="18" />
                     </svg>
                 </button>
 
@@ -2657,7 +2699,8 @@
                             <span class="idc-cap-dot"></span>
                             Built for Indian Merchants
                         </span>
-                        <h2 class="idc-about-heading">All-in-One <span class="idc-brand-mark">IDC</span> Billing &amp; Accounting Suite</h2>
+                        <h2 class="idc-about-heading">All-in-One <span class="idc-brand-mark">IDC</span> Billing &amp;
+                            Accounting Suite</h2>
                         <p class="idc-about-desc">
                             InvoiceDotCom unites professional GST billing, automated stock sync, and customer credit
                             ledgers inside one fast, reliable cloud workspace.
@@ -2724,7 +2767,8 @@
                                 style="display:inline-flex;align-items:center;gap:8px;padding:12px 24px;border-radius:12px;background:linear-gradient(135deg,#6730e3 0%,#2563eb 100%);color:#ffffff;font-family:'Montserrat',sans-serif;font-size:13.5px;font-weight:700;text-decoration:none;box-shadow:0 10px 24px rgba(103,48,227,0.25);">
                                 Learn More About IDC
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                    stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"
+                                    aria-hidden="true">
                                     <path d="M5 12h14" />
                                     <path d="m12 5 7 7-7 7" />
                                 </svg>
@@ -2790,19 +2834,20 @@
                     <div class="col-lg-4">
                         <div class="idc-wf-feat-row mb-5">
                             <span class="idc-wf-feat-icon c1">
-                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                    <rect width="5" height="5" x="3" y="3" rx="1"/>
-                                    <rect width="5" height="5" x="16" y="3" rx="1"/>
-                                    <rect width="5" height="5" x="3" y="16" rx="1"/>
-                                    <path d="M21 16h-3a2 2 0 0 0-2 2v3"/>
-                                    <path d="M21 21v.01"/>
-                                    <path d="M12 7v3a2 2 0 0 1-2 2H7"/>
-                                    <path d="M3 12h.01"/>
-                                    <path d="M12 3h.01"/>
-                                    <path d="M12 16v.01"/>
-                                    <path d="M16 12h1"/>
-                                    <path d="M21 12v.01"/>
-                                    <path d="M12 21v-1"/>
+                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <rect width="5" height="5" x="3" y="3" rx="1" />
+                                    <rect width="5" height="5" x="16" y="3" rx="1" />
+                                    <rect width="5" height="5" x="3" y="16" rx="1" />
+                                    <path d="M21 16h-3a2 2 0 0 0-2 2v3" />
+                                    <path d="M21 21v.01" />
+                                    <path d="M12 7v3a2 2 0 0 1-2 2H7" />
+                                    <path d="M3 12h.01" />
+                                    <path d="M12 3h.01" />
+                                    <path d="M12 16v.01" />
+                                    <path d="M16 12h1" />
+                                    <path d="M21 12v.01" />
+                                    <path d="M12 21v-1" />
                                 </svg>
                             </span>
                             <div class="icon-text">
@@ -2813,10 +2858,12 @@
                         </div>
                         <div class="idc-wf-feat-row mb-5">
                             <span class="idc-wf-feat-icon c2">
-                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                    <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
-                                    <path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/>
-                                    <rect x="6" y="14" width="12" height="8" rx="1"/>
+                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path
+                                        d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                                    <path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6" />
+                                    <rect x="6" y="14" width="12" height="8" rx="1" />
                                 </svg>
                             </span>
                             <div class="icon-text">
@@ -2827,10 +2874,11 @@
                         </div>
                         <div class="idc-wf-feat-row">
                             <span class="idc-wf-feat-icon c3">
-                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
-                                    <circle cx="9" cy="7" r="4"/>
-                                    <polyline points="16 11 18 13 22 9"/>
+                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                                    <circle cx="9" cy="7" r="4" />
+                                    <polyline points="16 11 18 13 22 9" />
                                 </svg>
                             </span>
                             <div class="icon-text">
@@ -2848,10 +2896,11 @@
                     <div class="col-lg-4">
                         <div class="idc-wf-feat-row mb-5">
                             <span class="idc-wf-feat-icon c4">
-                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                    <path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/>
-                                    <path d="M12 12v9"/>
-                                    <path d="m16 16-4-4-4 4"/>
+                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242" />
+                                    <path d="M12 12v9" />
+                                    <path d="m16 16-4-4-4 4" />
                                 </svg>
                             </span>
                             <div class="icon-text">
@@ -2862,11 +2911,12 @@
                         </div>
                         <div class="idc-wf-feat-row mb-5">
                             <span class="idc-wf-feat-icon c5">
-                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                    <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/>
-                                    <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>
-                                    <path d="M4 2C2.8 3.7 2 5.7 2 8"/>
-                                    <path d="M22 8c0-2.3-.8-4.3-2-6"/>
+                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+                                    <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+                                    <path d="M4 2C2.8 3.7 2 5.7 2 8" />
+                                    <path d="M22 8c0-2.3-.8-4.3-2-6" />
                                 </svg>
                             </span>
                             <div class="icon-text">
@@ -2877,9 +2927,11 @@
                         </div>
                         <div class="idc-wf-feat-row">
                             <span class="idc-wf-feat-icon c6">
-                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                    <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>
-                                    <path d="m9 12 2 2 4-4"/>
+                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path
+                                        d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+                                    <path d="m9 12 2 2 4-4" />
                                 </svg>
                             </span>
                             <div class="icon-text">
@@ -2900,10 +2952,12 @@
                             Complete Billing Toolkit
                         </span>
                         <h3 class="idc-cap-heading" style="font-size: clamp(24px, 3vw, 34px);">
-                            <span class="idc-brand-mark">IDC</span> is the Complete Billing &amp; Business OS for Every Business
+                            <span class="idc-brand-mark">IDC</span> is the Complete Billing &amp; Business OS for Every
+                            Business
                         </h3>
                         <p class="idc-cap-sub">
-                            Built for freelancers, retail shops, restaurants, real estate firms, wholesalers, and multi-branch enterprises — all inside one unified GST workspace.
+                            Built for freelancers, retail shops, restaurants, real estate firms, wholesalers, and
+                            multi-branch enterprises — all inside one unified GST workspace.
                         </p>
                     </div>
 
@@ -2925,180 +2979,279 @@
                         <article class="idc-feat-card" data-cat="billing">
                             <div class="idc-feat-top">
                                 <span class="idc-feat-icon violet">
-                                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
+                                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <rect width="20" height="14" x="2" y="5" rx="2" />
+                                        <line x1="2" x2="22" y1="10" y2="10" />
+                                    </svg>
                                 </span>
                                 <span class="idc-feat-cat">Billing &amp; Tax</span>
                             </div>
                             <h5>Multiple Payment Options</h5>
-                            <p>Accept cash, UPI, card, or bank transfer and record every payment accurately. The multipayment feature of IDC GST billing software updates records automatically for every sale.</p>
+                            <p>Accept cash, UPI, card, or bank transfer and record every payment accurately. The
+                                multipayment feature of IDC GST billing software updates records automatically for every
+                                sale.</p>
                         </article>
 
                         <!-- 2 -->
                         <article class="idc-feat-card" data-cat="billing">
                             <div class="idc-feat-top">
                                 <span class="idc-feat-icon emerald">
-                                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" x2="5" y1="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>
+                                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <line x1="19" x2="5" y1="5" y2="19" />
+                                        <circle cx="6.5" cy="6.5" r="2.5" />
+                                        <circle cx="17.5" cy="17.5" r="2.5" />
+                                    </svg>
                                 </span>
                                 <span class="idc-feat-cat">Billing &amp; Tax</span>
                             </div>
                             <h5>Discount &amp; Tax Handling</h5>
-                            <p>Apply item-level or overall discounts and multiple GST tax rates within a single bill. Simplifies GST calculations and ensures accurate billing every day.</p>
+                            <p>Apply item-level or overall discounts and multiple GST tax rates within a single bill.
+                                Simplifies GST calculations and ensures accurate billing every day.</p>
                         </article>
 
                         <!-- 3 -->
                         <article class="idc-feat-card" data-cat="billing">
                             <div class="idc-feat-top">
                                 <span class="idc-feat-icon blue">
-                                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>
+                                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2" />
+                                        <path d="M15 18H9" />
+                                        <path
+                                            d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14" />
+                                        <circle cx="17" cy="18" r="2" />
+                                        <circle cx="7" cy="18" r="2" />
+                                    </svg>
                                 </span>
                                 <span class="idc-feat-cat">Billing &amp; Tax</span>
                             </div>
                             <h5>E-invoice &amp; E-way Bill Creation</h5>
-                            <p>Generate GST-compliant e-invoices and create e-way bills instantly from IDC for faster, error-free invoicing and seamless shipment tracking.</p>
+                            <p>Generate GST-compliant e-invoices and create e-way bills instantly from IDC for faster,
+                                error-free invoicing and seamless shipment tracking.</p>
                         </article>
 
                         <!-- 4 -->
                         <article class="idc-feat-card" data-cat="billing">
                             <div class="idc-feat-top">
                                 <span class="idc-feat-icon cyan">
-                                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="9" y2="9"/><line x1="4" x2="20" y1="15" y2="15"/><line x1="10" x2="8" y1="3" y2="21"/><line x1="16" x2="14" y1="3" y2="21"/></svg>
+                                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <line x1="4" x2="20" y1="9" y2="9" />
+                                        <line x1="4" x2="20" y1="15" y2="15" />
+                                        <line x1="10" x2="8" y1="3" y2="21" />
+                                        <line x1="16" x2="14" y1="3" y2="21" />
+                                    </svg>
                                 </span>
                                 <span class="idc-feat-cat">Billing &amp; Tax</span>
                             </div>
                             <h5>Automated Bill Numbering</h5>
-                            <p>Automatically organizes bills with unique sequential numbers and live status updates, keeping records audit-ready and simplifying GST filing.</p>
+                            <p>Automatically organizes bills with unique sequential numbers and live status updates,
+                                keeping records audit-ready and simplifying GST filing.</p>
                         </article>
 
                         <!-- 5 -->
                         <article class="idc-feat-card" data-cat="auto">
                             <div class="idc-feat-top">
                                 <span class="idc-feat-icon emerald">
-                                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
+                                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
+                                    </svg>
                                 </span>
                                 <span class="idc-feat-cat">Automation</span>
                             </div>
                             <h5>WhatsApp Billing &amp; Reminders</h5>
-                            <p>Send bills and payment reminders on WhatsApp directly to customers through IDC. Share instantly and collect overdue payments much faster.</p>
+                            <p>Send bills and payment reminders on WhatsApp directly to customers through IDC. Share
+                                instantly and collect overdue payments much faster.</p>
                         </article>
 
                         <!-- 6 -->
                         <article class="idc-feat-card" data-cat="auto">
                             <div class="idc-feat-top">
                                 <span class="idc-feat-icon violet">
-                                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5v14"/><path d="M8 5v14"/><path d="M12 5v14"/><path d="M17 5v14"/><path d="M21 5v14"/></svg>
+                                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M3 5v14" />
+                                        <path d="M8 5v14" />
+                                        <path d="M12 5v14" />
+                                        <path d="M17 5v14" />
+                                        <path d="M21 5v14" />
+                                    </svg>
                                 </span>
                                 <span class="idc-feat-cat">Automation</span>
                             </div>
                             <h5>Barcode Generator &amp; Scanner</h5>
-                            <p>Add products to bills in a flash, reduce manual entry, and speed up retail checkout using the built-in IDC barcode generator and scanner.</p>
+                            <p>Add products to bills in a flash, reduce manual entry, and speed up retail checkout using
+                                the built-in IDC barcode generator and scanner.</p>
                         </article>
 
                         <!-- 7 -->
                         <article class="idc-feat-card" data-cat="billing">
                             <div class="idc-feat-top">
                                 <span class="idc-feat-icon amber">
-                                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"/><path d="M7 7h.01"/></svg>
+                                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path
+                                            d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z" />
+                                        <path d="M7 7h.01" />
+                                    </svg>
                                 </span>
                                 <span class="idc-feat-cat">Billing &amp; Tax</span>
                             </div>
                             <h5>MRP-Based Billing</h5>
-                            <p>Automatically back-calculate tax from MRP with taxes pre-included in prices, ensuring compliance and ultra-fast checkout for retail counters.</p>
+                            <p>Automatically back-calculate tax from MRP with taxes pre-included in prices, ensuring
+                                compliance and ultra-fast checkout for retail counters.</p>
                         </article>
 
                         <!-- 8 -->
                         <article class="idc-feat-card" data-cat="billing">
                             <div class="idc-feat-top">
                                 <span class="idc-feat-icon blue">
-                                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><path d="m9 15 2 2 4-4"/></svg>
+                                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path
+                                            d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" />
+                                        <polyline points="14 2 14 8 20 8" />
+                                        <path d="m9 15 2 2 4-4" />
+                                    </svg>
                                 </span>
                                 <span class="idc-feat-cat">Billing &amp; Tax</span>
                             </div>
                             <h5>Estimates &amp; Quotations</h5>
-                            <p>Convert approved estimates into GST invoices with one click, saving time and maintaining a smooth sales-to-billing workflow without re-entering details.</p>
+                            <p>Convert approved estimates into GST invoices with one click, saving time and maintaining
+                                a smooth sales-to-billing workflow without re-entering details.</p>
                         </article>
 
                         <!-- 9 -->
                         <article class="idc-feat-card" data-cat="billing">
                             <div class="idc-feat-top">
                                 <span class="idc-feat-icon rose">
-                                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>
+                                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <rect width="18" height="18" x="3" y="3" rx="2" />
+                                        <path d="M3 9h18" />
+                                        <path d="M9 21V9" />
+                                    </svg>
                                 </span>
                                 <span class="idc-feat-cat">Billing &amp; Tax</span>
                             </div>
                             <h5>Customisable Bill Formats</h5>
-                            <p>Choose from multiple professional invoice formats and add your business logo, bank details, UPI QR, and terms to create branded invoices.</p>
+                            <p>Choose from multiple professional invoice formats and add your business logo, bank
+                                details, UPI QR, and terms to create branded invoices.</p>
                         </article>
 
                         <!-- 10 -->
                         <article class="idc-feat-card" data-cat="growth">
                             <div class="idc-feat-top">
                                 <span class="idc-feat-icon violet">
-                                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg>
+                                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path
+                                            d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                                        <path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6" />
+                                        <rect x="6" y="14" width="12" height="8" rx="1" />
+                                    </svg>
                                 </span>
                                 <span class="idc-feat-cat">Growth &amp; Hardware</span>
                             </div>
                             <h5>Hardware Integrations</h5>
-                            <p>Connect EDC machines, weighing scales, and thermal printers to boost billing speed and accuracy, making IDC practical for high-volume businesses.</p>
+                            <p>Connect EDC machines, weighing scales, and thermal printers to boost billing speed and
+                                accuracy, making IDC practical for high-volume businesses.</p>
                         </article>
 
                         <!-- 11 -->
                         <article class="idc-feat-card" data-cat="growth">
                             <div class="idc-feat-top">
                                 <span class="idc-feat-icon emerald">
-                                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+                                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
+                                        <polyline points="16 7 22 7 22 13" />
+                                    </svg>
                                 </span>
                                 <span class="idc-feat-cat">Growth &amp; Hardware</span>
                             </div>
                             <h5>Bill-wise Profit Tracking</h5>
-                            <p>Get instant profit insights on every single bill so you can monitor real margins and make smarter pricing decisions for higher profitability.</p>
+                            <p>Get instant profit insights on every single bill so you can monitor real margins and make
+                                smarter pricing decisions for higher profitability.</p>
                         </article>
 
                         <!-- 12 -->
                         <article class="idc-feat-card" data-cat="auto">
                             <div class="idc-feat-top">
                                 <span class="idc-feat-icon amber">
-                                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+                                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="m7.5 4.27 9 5.15" />
+                                        <path
+                                            d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
+                                        <path d="m3.3 7 8.7 5 8.7-5" />
+                                        <path d="M12 22V12" />
+                                    </svg>
                                 </span>
                                 <span class="idc-feat-cat">Automation</span>
                             </div>
                             <h5>Delivery Challan &amp; Order Tracking</h5>
-                            <p>Manage orders end-to-end by creating delivery challans and tracking dispatch status cleanly for proper documentation and smooth goods movement.</p>
+                            <p>Manage orders end-to-end by creating delivery challans and tracking dispatch status
+                                cleanly for proper documentation and smooth goods movement.</p>
                         </article>
 
                         <!-- 13 -->
                         <article class="idc-feat-card" data-cat="auto">
                             <div class="idc-feat-top">
                                 <span class="idc-feat-icon cyan">
-                                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" x2="17" y1="12" y2="12"/></svg>
+                                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M3 7V5a2 2 0 0 1 2-2h2" />
+                                        <path d="M17 3h2a2 2 0 0 1 2 2v2" />
+                                        <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
+                                        <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
+                                        <line x1="7" x2="17" y1="12" y2="12" />
+                                    </svg>
                                 </span>
                                 <span class="idc-feat-cat">Automation</span>
                             </div>
                             <h5>OCR Scan to Bill</h5>
-                            <p>Scan and convert vendor purchase bills into digital entries instantly using the built-in OCR scanner, saving hours and eliminating data entry errors.</p>
+                            <p>Scan and convert vendor purchase bills into digital entries instantly using the built-in
+                                OCR scanner, saving hours and eliminating data entry errors.</p>
                         </article>
 
                         <!-- 14 -->
                         <article class="idc-feat-card" data-cat="growth">
                             <div class="idc-feat-top">
                                 <span class="idc-feat-icon rose">
-                                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+                                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+                                        <circle cx="12" cy="10" r="3" />
+                                    </svg>
                                 </span>
                                 <span class="idc-feat-cat">Growth &amp; Hardware</span>
                             </div>
                             <h5>Salesman Tracking</h5>
-                            <p>The IDC billing platform supports GPS-based salesman tracking to monitor field staff activity, streamline on-ground sales, and lift team productivity.</p>
+                            <p>The IDC billing platform supports GPS-based salesman tracking to monitor field staff
+                                activity, streamline on-ground sales, and lift team productivity.</p>
                         </article>
 
                         <!-- 15 -->
                         <article class="idc-feat-card" data-cat="growth">
                             <div class="idc-feat-top">
                                 <span class="idc-feat-icon blue">
-                                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></svg>
+                                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="m16 3 4 4-4 4" />
+                                        <path d="M20 7H4" />
+                                        <path d="m8 21-4-4 4-4" />
+                                        <path d="M4 17h16" />
+                                    </svg>
                                 </span>
                                 <span class="idc-feat-cat">Growth &amp; Hardware</span>
                             </div>
                             <h5>Tally Data Transfer</h5>
-                            <p>Import and export Tally data effortlessly with IDC GST billing software — migrate smoothly without losing records and run accounting alongside billing.</p>
+                            <p>Import and export Tally data effortlessly with IDC GST billing software — migrate
+                                smoothly without losing records and run accounting alongside billing.</p>
                         </article>
                     </div>
                 </div>
@@ -3496,7 +3649,8 @@
                                                 stroke="currentColor" stroke-width="3" stroke-linecap="round"
                                                 stroke-linejoin="round">
                                                 <path d="M20 6 9 17l-5-5" />
-                                            </svg></span>Party Ledger (<span class="idc-brand-chip" style="font-size:11px;padding:0 6px;">IDC</span> CRM)</li>
+                                            </svg></span>Party Ledger (<span class="idc-brand-chip"
+                                            style="font-size:11px;padding:0 6px;">IDC</span> CRM)</li>
                                     <li><span class="chk"><svg width="12" height="12" viewBox="0 0 24 24" fill="none"
                                                 stroke="currentColor" stroke-width="3" stroke-linecap="round"
                                                 stroke-linejoin="round">
@@ -3964,7 +4118,8 @@
                     <!-- Article 1 -->
                     <div class="col-md-6 col-lg-4">
                         <article class="idc-res-card">
-                            <a href="/resources/gst-e-invoicing-small-businesses" class="idc-res-media" style="display:block;text-decoration:none;">
+                            <a href="/resources/gst-e-invoicing-small-businesses" class="idc-res-media"
+                                style="display:block;text-decoration:none;">
                                 <span class="idc-res-pill violet"><span class="dot"></span>GST Guide</span>
                                 <img src="/assets/blog/1.jpg" alt="Understanding GST E-Invoicing for Small Businesses">
                             </a>
@@ -3992,7 +4147,8 @@
                                     </span>
                                 </div>
                                 <h3 class="idc-res-title">
-                                    <a href="/resources/gst-e-invoicing-small-businesses">Understanding GST E-Invoicing for Small Businesses</a>
+                                    <a href="/resources/gst-e-invoicing-small-businesses">Understanding GST E-Invoicing
+                                        for Small Businesses</a>
                                 </h3>
                                 <p class="idc-res-excerpt">
                                     Learn the latest e-invoicing thresholds, HSN Table 12 rules, and how to automate
@@ -4020,7 +4176,8 @@
                     <!-- Article 2 -->
                     <div class="col-md-6 col-lg-4">
                         <article class="idc-res-card">
-                            <a href="/resources/speed-up-invoice-payment-cycles" class="idc-res-media" style="display:block;text-decoration:none;">
+                            <a href="/resources/speed-up-invoice-payment-cycles" class="idc-res-media"
+                                style="display:block;text-decoration:none;">
                                 <span class="idc-res-pill emerald"><span class="dot"></span>Finance</span>
                                 <img src="/assets/blog/2.jpg" alt="5 Ways to Speed Up Invoice Payment Cycles">
                             </a>
@@ -4048,7 +4205,8 @@
                                     </span>
                                 </div>
                                 <h3 class="idc-res-title">
-                                    <a href="/resources/speed-up-invoice-payment-cycles">5 Ways to Speed Up Invoice Payment Cycles</a>
+                                    <a href="/resources/speed-up-invoice-payment-cycles">5 Ways to Speed Up Invoice
+                                        Payment Cycles</a>
                                 </h3>
                                 <p class="idc-res-excerpt">
                                     Proven credit recovery strategies, UPI QR embeds, and WhatsApp reminder habits to
@@ -4076,7 +4234,8 @@
                     <!-- Article 3 -->
                     <div class="col-md-6 col-lg-4">
                         <article class="idc-res-card">
-                            <a href="/resources/inventory-management-best-practices" class="idc-res-media" style="display:block;text-decoration:none;">
+                            <a href="/resources/inventory-management-best-practices" class="idc-res-media"
+                                style="display:block;text-decoration:none;">
                                 <span class="idc-res-pill blue"><span class="dot"></span>Inventory</span>
                                 <img src="/assets/blog/3.jpg" alt="Inventory Management Best Practices">
                             </a>
@@ -4104,7 +4263,8 @@
                                     </span>
                                 </div>
                                 <h3 class="idc-res-title">
-                                    <a href="/resources/inventory-management-best-practices">Inventory Management Best Practices</a>
+                                    <a href="/resources/inventory-management-best-practices">Inventory Management Best
+                                        Practices</a>
                                 </h3>
                                 <p class="idc-res-excerpt">
                                     Essential barcode tracking, reorder threshold alerts, and stock control tactics to
@@ -4318,8 +4478,7 @@
             <div class="row justify-content-center">
                 <div class="col-md-6">
                     <div class="w-100 position-relative">
-                        <form id="idc-subscribe-form"
-                            class="subscribe-form subscribe-form-footer">
+                        <form id="idc-subscribe-form" class="subscribe-form subscribe-form-footer">
                             <div class="d-flex align-items-center">
                                 <input type="email" required class="form-control input" id="email-footer" name="email"
                                     placeholder="Enter your business email...">
@@ -4343,8 +4502,10 @@
                 <div class="row justify-content-between">
                     <div class="col-md-12 col-lg-4 mb-4 mb-lg-0">
                         <div class="footer-nav-wrap text-white">
-                            <a href="https://idc.saveragraphics.com" style="display: inline-block; background: #ffffff; padding: 6px 10px; border-radius: 14px; margin: 0 0 16px 0; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.22); max-width: 100%;">
-                                <img src="/invoicedotcom-logo.png" alt="InvoiceDotCom — Bill, Manage, Grow" style="height: 64px; width: auto; max-width: 100%; display: block; object-fit: contain;" />
+                            <a href="https://idc.saveragraphics.com"
+                                style="display: inline-block; background: #ffffff; padding: 6px 10px; border-radius: 14px; margin: 0 0 16px 0; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.22); max-width: 100%;">
+                                <img src="/invoicedotcom-logo.png" alt="InvoiceDotCom — Bill, Manage, Grow"
+                                    style="height: 64px; width: auto; max-width: 100%; display: block; object-fit: contain;" />
                             </a>
                             <p>GST-compliant invoicing and business accounting for modern Indian enterprises. Made with
                                 ❤️ in India.</p>
@@ -4480,7 +4641,8 @@
                     <div class="row">
                         <div class="col-md-6 col-lg-7">
                             <div class="copyright-wrap small-text">
-                                <p class="mb-0 text-white">© 2026 InvoiceDotCom (IDC) · Savera Graphics. All rights reserved.
+                                <p class="mb-0 text-white">© 2027 InvoiceDotCom (IDC) · Savera Graphics. All rights
+                                    reserved.
                                 </p>
                             </div>
                         </div>
@@ -4492,7 +4654,8 @@
                                     </li>
                                     <li class="list-inline-item"><a class="small-text" href="/privacy-policy">Privacy
                                             Policy</a></li>
-                                    <li class="list-inline-item"><a class="small-text" href="/refund-policy">Refunds</a></li>
+                                    <li class="list-inline-item"><a class="small-text" href="/refund-policy">Refunds</a>
+                                    </li>
                                 </ul>
                             </div>
                         </div>
@@ -4506,13 +4669,31 @@
 
     <style>
         @keyframes idcSubPop {
-            0% { opacity: 0; transform: translateY(18px) scale(0.92); }
-            100% { opacity: 1; transform: translateY(0) scale(1); }
+            0% {
+                opacity: 0;
+                transform: translateY(18px) scale(0.92);
+            }
+
+            100% {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
         }
+
         @keyframes idcSparkFloat {
-            0%, 100% { transform: translateY(0) scale(1) rotate(0deg); opacity: 0.75; }
-            50% { transform: translateY(-7px) scale(1.3) rotate(18deg); opacity: 1; }
+
+            0%,
+            100% {
+                transform: translateY(0) scale(1) rotate(0deg);
+                opacity: 0.75;
+            }
+
+            50% {
+                transform: translateY(-7px) scale(1.3) rotate(18deg);
+                opacity: 1;
+            }
         }
+
         .idc-sub-popup-wrap {
             position: fixed;
             bottom: 24px;
@@ -4520,6 +4701,7 @@
             z-index: 9999;
             width: min(390px, calc(100vw - 32px));
         }
+
         .idc-sub-card {
             position: relative;
             overflow: hidden;
@@ -4533,21 +4715,25 @@
             box-shadow: 0 22px 50px rgba(15, 23, 42, 0.38);
             backdrop-filter: blur(12px);
         }
+
         .idc-sub-card.success {
             background: linear-gradient(135deg, #0f172a 0%, #312e81 55%, #065f46 100%);
             border: 1.5px solid rgba(52, 211, 153, 0.55);
             color: #ffffff;
         }
+
         .idc-sub-card.duplicate {
             background: linear-gradient(135deg, #1e1b4b 0%, #78350f 100%);
             border: 1.5px solid rgba(251, 191, 36, 0.55);
             color: #ffffff;
         }
+
         .idc-sub-card.error {
             background: linear-gradient(135deg, #450a0a 0%, #7f1d1d 100%);
             border: 1.5px solid rgba(251, 113, 133, 0.5);
             color: #ffffff;
         }
+
         .idc-sub-spark {
             position: absolute;
             border-radius: 999px;
@@ -4592,8 +4778,8 @@
                 iconWrap.style.cssText = kind === "success"
                     ? "width:42px;height:42px;border-radius:14px;background:linear-gradient(135deg,#10b981,#059669);display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 6px 18px rgba(16,185,129,0.45);"
                     : kind === "duplicate"
-                    ? "width:42px;height:42px;border-radius:14px;background:linear-gradient(135deg,#f59e0b,#d97706);display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 6px 18px rgba(245,158,11,0.45);"
-                    : "width:42px;height:42px;border-radius:14px;background:#e11d48;display:flex;align-items:center;justify-content:center;flex-shrink:0;";
+                        ? "width:42px;height:42px;border-radius:14px;background:linear-gradient(135deg,#f59e0b,#d97706);display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 6px 18px rgba(245,158,11,0.45);"
+                        : "width:42px;height:42px;border-radius:14px;background:#e11d48;display:flex;align-items:center;justify-content:center;flex-shrink:0;";
                 iconWrap.innerHTML = kind === "success"
                     ? '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>'
                     : '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
@@ -4652,7 +4838,7 @@
                     var visitorKey = null;
                     try {
                         visitorKey = window.localStorage.getItem("idc_visitor_key");
-                    } catch (_) {}
+                    } catch (_) { }
 
                     var res = await fetch("/api/visitors/track", {
                         method: "POST",

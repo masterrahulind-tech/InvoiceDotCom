@@ -63,6 +63,12 @@ function SignupForm() {
 
       if (!res.ok) {
         setError(data.error || "Failed to create account");
+        if (res.status === 409 || data.alreadyRegistered) {
+          const target = `/login?identifier=${encodeURIComponent(identifier.trim())}&notice=already_registered`;
+          window.setTimeout(() => {
+            router.replace(target);
+          }, 900);
+        }
         return;
       }
 
@@ -98,6 +104,7 @@ function SignupForm() {
       <GoogleAuthButton
         label="Sign up with Google"
         redirect="/onboarding"
+        mode="signup"
         loading={googleLoading}
         onClickStart={() => setGoogleLoading(true)}
       />

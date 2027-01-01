@@ -34,9 +34,13 @@ function LoginForm() {
       ? rawRedirect
       : "/dashboard";
   const oauthError = searchParams.get("error");
+  const presetIdentifier = searchParams.get("identifier") || "";
+  const notice = searchParams.get("notice");
 
-  const [method, setMethod] = useState<"email" | "phone">("email");
-  const [identifier, setIdentifier] = useState("");
+  const [method, setMethod] = useState<"email" | "phone">(
+    presetIdentifier && !presetIdentifier.includes("@") ? "phone" : "email"
+  );
+  const [identifier, setIdentifier] = useState(presetIdentifier);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
@@ -45,6 +49,10 @@ function LoginForm() {
   const [error, setError] = useState<string | null>(
     oauthError ? OAUTH_ERROR_MESSAGES[oauthError] || "Sign-in failed. Please try again." : null
   );
+  const infoNotice =
+    notice === "already_registered"
+      ? "This account is already registered. Please sign in to continue."
+      : null;
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -92,6 +100,27 @@ function LoginForm() {
           Sign in to manage invoices, parties, and GST reports.
         </p>
       </div>
+
+      {infoNotice && (
+        <div
+          style={{
+            marginBottom: 16,
+            padding: "10px 14px",
+            borderRadius: 12,
+            background: "#eef2ff",
+            border: "1px solid #c7d2fe",
+            color: "#3730a3",
+            fontSize: 12.5,
+            fontWeight: 700,
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+          }}
+        >
+          <AlertCircle size={16} />
+          <span>{infoNotice}</span>
+        </div>
+      )}
 
       {/* Google Login Button */}
       <GoogleAuthButton

@@ -102,7 +102,11 @@ export async function POST(req: NextRequest) {
       });
       if (duplicate) {
         return NextResponse.json(
-          { error: "An account with this email or mobile already exists. Please sign in first." },
+          {
+            error: "This email or mobile is already registered. Redirecting to Login...",
+            alreadyRegistered: true,
+            redirectTo: "/login",
+          },
           { status: 409 }
         );
       }
@@ -120,6 +124,24 @@ export async function POST(req: NextRequest) {
       targetUserId = createdUser.id;
       sessionIdentifier = cleanId;
       sessionName = createdUser.name;
+    }
+
+    const existingBusiness = await prisma.businessProfile.findFirst({
+      where: {
+        businessName: { equals: d.restaurantName.trim(), mode: "insensitive" },
+        vertical: "restaurant",
+      },
+      select: { id: true },
+    });
+    if (existingBusiness) {
+      return NextResponse.json(
+        {
+          error: "A restaurant with this business name is already registered. Redirecting to Login...",
+          alreadyRegistered: true,
+          redirectTo: "/login",
+        },
+        { status: 409 }
+      );
     }
 
     // Resolve Free/Starter plan for initial safe provisioning; paid requests are recorded as trialing/pending Super Admin activation

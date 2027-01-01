@@ -47,7 +47,11 @@ export async function POST(request: NextRequest) {
 
     if (existingUser) {
       return NextResponse.json(
-        { error: "Unable to create account with these details. Please sign in or reset your password." },
+        {
+          error: "This email or mobile is already registered. Redirecting you to Login...",
+          alreadyRegistered: true,
+          redirectTo: "/login",
+        },
         { status: 409 }
       );
     }

@@ -107,6 +107,8 @@ export async function GET(request: NextRequest) {
       },
     });
 
+    const oauthMode = request.cookies.get("google_oauth_mode")?.value || "login";
+
     let isNewUser = false;
     if (!user) {
       if (isSuperAdminPortal) {
@@ -122,6 +124,15 @@ export async function GET(request: NextRequest) {
           businessProfiles: { select: { id: true }, take: 1 },
         },
       });
+    } else if (oauthMode === "signup" && !isSuperAdminPortal) {
+      const loginRedirect = new URL("/login", origin);
+      loginRedirect.searchParams.set("identifier", normalizedEmail);
+      loginRedirect.searchParams.set("notice", "already_registered");
+      const res = NextResponse.redirect(loginRedirect);
+      res.cookies.delete("google_oauth_state");
+      res.cookies.delete("google_oauth_redirect");
+      res.cookies.delete("google_oauth_mode");
+      return res;
     }
 
     if (isSuperAdminPortal && user.systemRole !== "SUPER_ADMIN") {
@@ -142,7 +153,8 @@ export async function GET(request: NextRequest) {
     const destination = isSuperAdminPortal
       ? "/admin"
       : (isNewUser || user.businessProfiles.length === 0) &&
-        !safeTarget.startsWith("/restro-pos/register")
+        !safeTarget.startsWith("/restro-pos/register") &&
+        !safeTarget.startsWith("/register/")
       ? "/onboarding"
       : safeTarget;
 
@@ -156,6 +168,7 @@ export async function GET(request: NextRequest) {
     });
     response.cookies.delete("google_oauth_state");
     response.cookies.delete("google_oauth_redirect");
+    response.cookies.delete("google_oauth_mode");
     response.cookies.set({
       name: AUTH_COOKIE_NAME,
       value: sessionToken,

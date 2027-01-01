@@ -20,7 +20,7 @@ export default function PrivacyPolicyPage() {
       title="Privacy Policy"
       badge="Legal & Privacy"
       subtitle={`Clear, transparent details on how ${SITE_FULL_NAME} collects, stores, secures, and uses your data.`}
-      lastUpdated="December 31, 2026"
+      lastUpdated="January 2, 2027"
       activePath="/privacy-policy"
     >
       <section>
@@ -54,8 +54,10 @@ export default function PrivacyPolicyPage() {
             and payment records that you voluntarily enter into your workspace.
           </li>
           <li>
-            <strong>Technical &amp; Security Logs:</strong> Essential session cookies, IP-based
-            rate-limiting metadata, and server error logs needed to keep the service secure and reliable.
+            <strong>Technical, Device &amp; Location Telemetry:</strong> Essential session cookies,
+            IP address, browser/OS/device metadata, approximate region (and optional browser
+            location only if explicitly permitted), and server security logs needed to protect
+            accounts, prevent abuse, and support onboarding inquiries.
           </li>
         </ul>
       </section>

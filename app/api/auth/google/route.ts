@@ -16,6 +16,7 @@ export async function GET(request: NextRequest) {
   const origin = getRequestOrigin(request);
   const isHttps = origin.startsWith("https://");
   const redirectParam = request.nextUrl.searchParams.get("redirect") || "/dashboard";
+  const oauthMode = request.nextUrl.searchParams.get("mode") === "signup" ? "signup" : "login";
   const safeRedirect =
     redirectParam.startsWith("/") && !redirectParam.startsWith("//")
       ? redirectParam
@@ -53,6 +54,16 @@ export async function GET(request: NextRequest) {
   response.cookies.set({
     name: "google_oauth_redirect",
     value: safeRedirect,
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+    secure: isHttps,
+    maxAge: 60 * 10,
+  });
+
+  response.cookies.set({
+    name: "google_oauth_mode",
+    value: oauthMode,
     httpOnly: true,
     sameSite: "lax",
     path: "/",
