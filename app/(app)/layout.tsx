@@ -35,6 +35,11 @@ import type { LucideIcon } from "lucide-react";
 import { CommandPalette } from "@/components/CommandPalette";
 import { SubscriptionUpgradeModal } from "@/components/SubscriptionUpgradeModal";
 import { getVerticalNav, type VerticalNavItem } from "@/lib/vertical-registry";
+import {
+  BANNER_THEMES,
+  extractImageFromMessage,
+  extractThemeFromTitle,
+} from "@/lib/banner-themes";
 import dynamic from "next/dynamic";
 
 const GlobalBarcodeScanner = dynamic(
@@ -197,13 +202,59 @@ export default function AppLayout({
     );
   }
 
+  const activeBannerNotif = notifications.find((n) => n.type === "FESTIVAL" || n.type === "AD");
+  const activeBannerMeta = activeBannerNotif
+    ? {
+        ...extractThemeFromTitle(activeBannerNotif.title, activeBannerNotif.type),
+        ...extractImageFromMessage(activeBannerNotif.message),
+        ctaLabel: activeBannerNotif.ctaLabel,
+        ctaUrl: activeBannerNotif.ctaUrl,
+      }
+    : null;
+  const festivalTheme = activeBannerMeta
+    ? BANNER_THEMES[activeBannerMeta.theme] || BANNER_THEMES.clean
+    : null;
+
   return (
     <div
-      className={`min-h-screen flex flex-col print:bg-white ${isRestaurant ? "bg-[#f7f6f2]" : "bg-[#f4f6fb]"}`}
+      className={`min-h-screen flex flex-col print:bg-white transition-colors duration-300 ${
+        festivalTheme
+          ? festivalTheme.pageBgClass
+          : isRestaurant
+          ? "bg-[#f7f6f2]"
+          : "bg-[#f4f6fb]"
+      }`}
       style={{ fontFamily: "var(--font-open-sans), 'Open Sans', sans-serif" }}
     >
+      {/* ═══════ Blinkit/Zepto-Style Live Festival / Ad Top Strip ═══════ */}
+      {activeBannerMeta && festivalTheme && (
+        <div
+          className={`print:hidden px-3 sm:px-6 py-1.5 text-xs font-bold flex flex-wrap items-center justify-center gap-2 text-center shadow-xs ${festivalTheme.topStripClass}`}
+        >
+          <span>{festivalTheme.emoji}</span>
+          <span className="uppercase tracking-wider font-extrabold">{activeBannerMeta.cleanTitle}</span>
+          {activeBannerMeta.cleanMessage && (
+            <span className="opacity-90 font-semibold hidden sm:inline">
+              · {activeBannerMeta.cleanMessage}
+            </span>
+          )}
+          {activeBannerMeta.ctaLabel && activeBannerMeta.ctaUrl && (
+            <Link
+              href={activeBannerMeta.ctaUrl}
+              className="px-2.5 py-0.5 rounded-full bg-white/20 hover:bg-white/30 text-[11px] font-extrabold transition"
+            >
+              {activeBannerMeta.ctaLabel} →
+            </Link>
+          )}
+        </div>
+      )}
+
       {/* ═══════ Sticky Glass Header ═══════ */}
-      <header className="sticky top-0 z-40 print:hidden bg-white/90 backdrop-blur-xl border-b border-slate-200/80 shadow-[0_2px_16px_rgba(15,23,42,0.04)]">
+      <header
+        className={`sticky top-0 z-40 print:hidden backdrop-blur-xl border-b shadow-[0_2px_16px_rgba(15,23,42,0.04)] transition-colors duration-300 ${
+          festivalTheme ? festivalTheme.headerTintClass : "bg-white/90 border-slate-200/80"
+        }`}
+      >
         <div className="max-w-[1380px] mx-auto px-3 sm:px-6">
           <div className="flex items-center justify-between h-[66px] gap-3">
             {/* Brand + Active Business Pill */}
@@ -308,40 +359,54 @@ export default function AppLayout({
                             You&apos;re all caught up. No new notifications right now.
                           </p>
                         ) : (
-                          notifications.map((n) => (
-                            <div
-                              key={n.id}
-                              className={`p-3.5 space-y-1 ${n.isRead ? "bg-white" : "bg-violet-50/50"}`}
-                            >
-                              <div className="flex items-center justify-between gap-2">
-                                <span
-                                  className={`text-[9.5px] font-extrabold uppercase px-1.5 py-0.5 rounded ${
-                                    n.type === "WARNING"
-                                      ? "bg-amber-100 text-amber-800"
-                                      : n.type === "PROMO"
-                                      ? "bg-emerald-100 text-emerald-700"
-                                      : "bg-indigo-100 text-indigo-700"
-                                  }`}
-                                >
-                                  {n.type}
-                                </span>
-                                <span className="text-[10px] text-slate-400">
-                                  {new Date(n.createdAt).toLocaleDateString("en-IN")}
-                                </span>
+                          notifications.map((n) => {
+                            const { cleanTitle } = extractThemeFromTitle(n.title, n.type);
+                            const { imageUrl, cleanMessage } = extractImageFromMessage(n.message);
+                            return (
+                              <div
+                                key={n.id}
+                                className={`p-3.5 space-y-1.5 ${n.isRead ? "bg-white" : "bg-violet-50/50"}`}
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span
+                                    className={`text-[9.5px] font-extrabold uppercase px-1.5 py-0.5 rounded ${
+                                      n.type === "WARNING"
+                                        ? "bg-amber-100 text-amber-800"
+                                        : n.type === "PROMO"
+                                        ? "bg-emerald-100 text-emerald-700"
+                                        : n.type === "FESTIVAL"
+                                        ? "bg-orange-100 text-orange-800"
+                                        : "bg-indigo-100 text-indigo-700"
+                                    }`}
+                                  >
+                                    {n.type}
+                                  </span>
+                                  <span className="text-[10px] text-slate-400">
+                                    {new Date(n.createdAt).toLocaleDateString("en-IN")}
+                                  </span>
+                                </div>
+                                <div className="text-xs font-extrabold text-slate-900">{cleanTitle}</div>
+                                {imageUrl && (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img
+                                    src={imageUrl}
+                                    alt={cleanTitle}
+                                    className="w-full h-20 object-cover rounded-xl border border-slate-200/80"
+                                  />
+                                )}
+                                <p className="text-[11.5px] text-slate-600 leading-snug">{cleanMessage}</p>
+                                {n.ctaUrl && n.ctaLabel && (
+                                  <Link
+                                    href={n.ctaUrl}
+                                    onClick={() => setNotifOpen(false)}
+                                    className="inline-block pt-1 text-[11px] font-bold text-[#4f28c9] hover:underline"
+                                  >
+                                    {n.ctaLabel} →
+                                  </Link>
+                                )}
                               </div>
-                              <div className="text-xs font-extrabold text-slate-900">{n.title}</div>
-                              <p className="text-[11.5px] text-slate-600 leading-snug">{n.message}</p>
-                              {n.ctaUrl && n.ctaLabel && (
-                                <Link
-                                  href={n.ctaUrl}
-                                  onClick={() => setNotifOpen(false)}
-                                  className="inline-block pt-1 text-[11px] font-bold text-[#4f28c9] hover:underline"
-                                >
-                                  {n.ctaLabel} →
-                                </Link>
-                              )}
-                            </div>
-                          ))
+                            );
+                          })
                         )}
                       </div>
                     </div>

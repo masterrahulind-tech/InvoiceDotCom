@@ -27,6 +27,37 @@ export default function ProfileSettingsPage() {
   const [upiId, setUpiId] = useState("");
   const [logoUrl, setLogoUrl] = useState("");
 
+  const [catReqOpen, setCatReqOpen] = useState(false);
+  const [requestedVertical, setRequestedVertical] = useState("restaurant");
+  const [catReason, setCatReason] = useState("");
+  const [catSubmitting, setCatSubmitting] = useState(false);
+
+  const submitCategoryRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCatSubmitting(true);
+    setError(null);
+    setSuccessMsg(null);
+    try {
+      const res = await fetch("/api/settings/category-request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          requestedVertical,
+          reason: catReason.trim() || null,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Failed to submit request");
+      setCatReqOpen(false);
+      setCatReason("");
+      setSuccessMsg("Category change request sent to Super Admin for approval!");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not submit request");
+    } finally {
+      setCatSubmitting(false);
+    }
+  };
+
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
@@ -189,9 +220,18 @@ export default function ProfileSettingsPage() {
                 <option value="other">Other</option>
               </select>
               {vertical && (
-                <p className="mt-1 text-[11px] font-medium text-slate-500">
-                  Locked after registration · Contact Support Admin to change business category.
-                </p>
+                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[11px] font-medium text-slate-500">
+                    Locked after registration · Contact Support Admin to change business category.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setCatReqOpen(true)}
+                    className="text-[11px] font-bold text-[#6730e3] hover:underline cursor-pointer"
+                  >
+                    Request Change →
+                  </button>
+                </div>
               )}
             </div>
             <div>
@@ -311,6 +351,65 @@ export default function ProfileSettingsPage() {
           </button>
         </div>
       </form>
+
+      {catReqOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs">
+          <form
+            onSubmit={submitCategoryRequest}
+            className="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 p-6 space-y-4"
+          >
+            <h3 className="text-base font-extrabold text-slate-900">Request Category Change</h3>
+            <p className="text-xs text-slate-500">
+              Your request will be reviewed by Super Admin. Current category:{" "}
+              <strong className="uppercase text-slate-800">{vertical}</strong>
+            </p>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">New Category *</label>
+              <select
+                value={requestedVertical}
+                onChange={(e) => setRequestedVertical(e.target.value)}
+                className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm bg-white"
+              >
+                <option value="retail">Retail / Shop</option>
+                <option value="wholesale">Wholesale</option>
+                <option value="freelance">Freelance / Services</option>
+                <option value="school">School / Education</option>
+                <option value="restaurant">Restaurant / F&amp;B</option>
+                <option value="logistics">Logistics / Transport</option>
+                <option value="healthcare">Healthcare</option>
+                <option value="tech">Technology</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Reason (Optional)</label>
+              <textarea
+                rows={3}
+                value={catReason}
+                onChange={(e) => setCatReason(e.target.value)}
+                placeholder="Explain why you need to switch business category..."
+                className="w-full p-3 rounded-xl border border-slate-200 text-xs"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setCatReqOpen(false)}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={catSubmitting}
+                className="px-5 py-2 rounded-xl bg-[#6730e3] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+              >
+                {catSubmitting ? "Submitting..." : "Submit Request"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

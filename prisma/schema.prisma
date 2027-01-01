@@ -74,8 +74,9 @@ model BusinessProfile {
   restaurantSettings RestaurantSettings?
   loyaltyAccounts    LoyaltyAccount[]
   customerFeedbacks  CustomerFeedback[]
-  nfcCards           NfcCard[]
-  restaurantCoupons  RestaurantCoupon[]
+  nfcCards              NfcCard[]
+  restaurantCoupons     RestaurantCoupon[]
+  categoryChangeRequests CategoryChangeRequest[]
 }
 
 model SubscriptionPlan {
@@ -624,6 +625,7 @@ model SystemNotification {
   active          Boolean            @default(true)
   createdById     String
   createdAt       DateTime           @default(now())
+  startsAt        DateTime?
   expiresAt       DateTime?
   reads           NotificationRead[]
 
@@ -640,4 +642,42 @@ model NotificationRead {
 
   @@unique([notificationId, userId])
   @@index([userId])
+}
+
+model CategoryChangeRequest {
+  id                String          @id @default(uuid())
+  businessProfileId String
+  currentVertical   String
+  requestedVertical String
+  reason            String?
+  status            String          @default("PENDING") // PENDING | APPROVED | REJECTED
+  reviewedBy        String?
+  reviewedAt        DateTime?
+  createdAt         DateTime        @default(now())
+  businessProfile   BusinessProfile @relation(fields: [businessProfileId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@index([businessProfileId])
+}
+
+model PromoCoupon {
+  id            String    @id @default(uuid())
+  code          String    @unique
+  discountType  String    @default("PERCENT") // PERCENT | FLAT
+  discountValue Float
+  maxUses       Int       @default(0) // 0 = unlimited
+  usedCount     Int       @default(0)
+  expiresAt     DateTime?
+  active        Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+}
+
+model RealtimeLiveFeed {
+  id                  String    @id
+  business_profile_id String?
+  title               String?
+  amount              Float?
+  created_at          DateTime? @default(now()) @db.Timestamptz
+
+  @@map("realtime_live_feed")
 }

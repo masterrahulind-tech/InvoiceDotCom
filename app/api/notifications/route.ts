@@ -23,6 +23,7 @@ export async function GET() {
       where: {
         active: true,
         AND: [
+          { OR: [{ startsAt: null }, { startsAt: { lte: now } }] },
           { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
           {
             OR: [

@@ -18,6 +18,9 @@ export const PLATFORM_SERVICES: PlatformServiceDef[] = [
   { key: "restro_nfc", label: "NFC Tap & Google Reviews", category: "RESTAURANT", description: "Smart NFC standees & feedback capture" },
   { key: "multi_branch", label: "Multi-Branch & Staff RBAC", category: "ENTERPRISE", description: "Multiple outlets & role-based staff access" },
   { key: "desktop_app", label: "Windows Desktop & Thermal Print", category: "ENTERPRISE", description: "Silent Windows ESC/POS & desktop client" },
+  { key: "multi_upi_qr", label: "Multi-UPI, QR & Bank Terminals", category: "CORE", description: "Multiple UPI IDs, live invoice QR & payment terminals" },
+  { key: "team_branches", label: "Team Roles & Branch Locations", category: "CORE", description: "Staff permissions, branch locations & outlet access" },
+  { key: "realtime_live", label: "Neon Realtime Live Sync", category: "ENTERPRISE", description: "Instant live feed & real-time DB sync across counters" },
 ];
 
 export const ALL_SERVICE_KEYS = PLATFORM_SERVICES.map((s) => s.key);
@@ -32,6 +35,8 @@ export const BUSINESS_CATEGORIES = [
 ] as const;
 
 export const SUBSCRIPTION_TYPES = [
+  { id: "MONTHLY", label: "Monthly Subscription" },
+  { id: "YEARLY", label: "Yearly Subscription" },
   { id: "CORE", label: "Core Business Billing" },
   { id: "RESTAURANT_POS", label: "Restaurant POS & KDS" },
   { id: "ENTERPRISE", label: "Enterprise All-in-One" },

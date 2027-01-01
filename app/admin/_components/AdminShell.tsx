@@ -65,6 +65,11 @@ const ROUTE_META: Record<string, { title: string; subtitle: string; breadcrumb: 
     subtitle: "Broadcast POS feature updates, alerts, and offers to tenants",
     breadcrumb: "Notifications",
   },
+  "/admin/operations": {
+    title: "Operations & Coupons",
+    subtitle: "Category change requests, audit feed, renewal alerts & promo coupons",
+    breadcrumb: "Operations",
+  },
 };
 
 export function AdminShell({ adminUser, counts, children }: AdminShellProps) {
@@ -98,6 +103,8 @@ export function AdminShell({ adminUser, counts, children }: AdminShellProps) {
       ? ROUTE_META["/admin/pos-sales"]
       : pathname.startsWith("/admin/notifications")
       ? ROUTE_META["/admin/notifications"]
+      : pathname.startsWith("/admin/operations")
+      ? ROUTE_META["/admin/operations"]
       : ROUTE_META["/admin"]);
 
   const initials = (adminUser.name || "SA")
@@ -160,6 +167,11 @@ export function AdminShell({ adminUser, counts, children }: AdminShellProps) {
           name: "Notifications",
           href: "/admin/notifications",
           icon: Bell,
+        },
+        {
+          name: "Operations & Coupons",
+          href: "/admin/operations",
+          icon: Zap,
         },
       ],
     },

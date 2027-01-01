@@ -50,6 +50,9 @@ export interface PlanItem {
 const FEATURE_PRESETS = [
   "Unlimited GST Invoices",
   "Multi-Branch Support",
+  "Team Roles & Permissions",
+  "Multi-UPI & Live QR Payments",
+  "Neon Realtime Live Sync",
   "WhatsApp & Email Sharing",
   "GSTR-1 & 3B Export",
   "Inventory & Low-Stock Alerts",

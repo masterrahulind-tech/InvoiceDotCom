@@ -5,6 +5,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { RealtimeLiveFeedCard } from "@/components/RealtimeLiveFeedCard";
 import {
+  BANNER_THEMES,
+  DEFAULT_CODE_BANNER,
+  extractImageFromMessage,
+  extractThemeFromTitle,
+  type BannerThemeId,
+} from "@/lib/banner-themes";
+import {
   AlertTriangle,
   ArrowRight,
   ArrowUpRight,
@@ -183,12 +190,24 @@ export function DashboardView() {
   const [data, setData] = useState<DashboardPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [campaign, setCampaign] = useState<{
+    theme: BannerThemeId;
+    badge: string;
+    title: string;
+    message: string;
+    imageUrl?: string | null;
+    ctaLabel?: string | null;
+    ctaUrl?: string | null;
+  } | null>(DEFAULT_CODE_BANNER);
 
   useEffect(() => {
     let active = true;
     async function load() {
       try {
-        const res = await fetch("/api/dashboard", { cache: "no-store" });
+        const [res, notifRes] = await Promise.all([
+          fetch("/api/dashboard", { cache: "no-store" }),
+          fetch("/api/notifications", { cache: "no-store" }).catch(() => null),
+        ]);
         if (res.status === 401) {
           // User logged in without a BusinessProfile yet -> send to onboarding
           router.replace("/onboarding");
@@ -199,6 +218,36 @@ export function DashboardView() {
         }
         const json = (await res.json()) as DashboardPayload;
         if (active) setData(json);
+
+        if (notifRes && notifRes.ok) {
+          const nData = await notifRes.json().catch(() => null);
+          const bannerNotif = (
+            (nData?.notifications || []) as Array<{
+              type: string;
+              title: string;
+              message: string;
+              ctaLabel: string | null;
+              ctaUrl: string | null;
+            }>
+          ).find((n) => n.type === "FESTIVAL" || n.type === "AD");
+
+          if (bannerNotif && active) {
+            const { theme, cleanTitle } = extractThemeFromTitle(
+              bannerNotif.title,
+              bannerNotif.type
+            );
+            const { imageUrl, cleanMessage } = extractImageFromMessage(bannerNotif.message);
+            setCampaign({
+              theme,
+              badge: bannerNotif.type === "FESTIVAL" ? "Festive Special" : "Featured Ad",
+              title: cleanTitle,
+              message: cleanMessage,
+              imageUrl,
+              ctaLabel: bannerNotif.ctaLabel,
+              ctaUrl: bannerNotif.ctaUrl,
+            });
+          }
+        }
       } catch (err) {
         if (active) {
           setError(err instanceof Error ? err.message : "Failed to load dashboard.");
@@ -279,16 +328,62 @@ export function DashboardView() {
     statusRows.reduce((s, r) => s + r.count, 0)
   );
 
+  const activeTheme = BANNER_THEMES[campaign?.theme || "clean"] || BANNER_THEMES.clean;
+  const hasFestivalMotion = Boolean(campaign && campaign.theme !== "clean");
+
   return (
     <div className="space-y-6">
-      {/* ═══════ Tenant-Specific Hero Banner ═══════ */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#1e0b4b] via-[#311b92] to-[#1d4ed8] p-6 sm:p-8 text-white shadow-xl border border-white/10">
-        <div className="pointer-events-none absolute -top-24 -right-24 w-80 h-80 rounded-full bg-fuchsia-500/30 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-28 left-1/3 w-72 h-72 rounded-full bg-cyan-400/20 blur-3xl" />
+      {/* ═══════ Tenant-Specific Hero Banner (Festival & Ad Aware) ═══════ */}
+      <section
+        className={`relative overflow-hidden rounded-3xl p-6 sm:p-8 border transition-all duration-300 ${activeTheme.containerClass}`}
+      >
+        {campaign?.imageUrl && (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={campaign.imageUrl}
+              alt={campaign.title}
+              className="pointer-events-none absolute inset-0 w-full h-full object-cover opacity-35"
+            />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0f172a]/90 via-[#1e1b4b]/75 to-[#0f172a]/55" />
+          </>
+        )}
+        <div
+          className={`pointer-events-none absolute -top-24 -right-24 w-80 h-80 rounded-full blur-3xl ${activeTheme.orb1Class} ${
+            hasFestivalMotion ? "animate-pulse" : ""
+          }`}
+        />
+        <div
+          className={`pointer-events-none absolute -bottom-28 left-1/3 w-72 h-72 rounded-full blur-3xl ${activeTheme.orb2Class} ${
+            hasFestivalMotion ? "animate-pulse" : ""
+          }`}
+          style={{ animationDelay: "1.2s" }}
+        />
+
+        {hasFestivalMotion && (
+          <div className="pointer-events-none absolute inset-0 overflow-hidden">
+            <span className={`absolute top-5 right-1/4 w-2 h-2 rounded-full ${activeTheme.sparkleColor} animate-ping`} />
+            <span
+              className={`absolute bottom-6 right-1/3 w-1.5 h-1.5 rounded-full ${activeTheme.sparkleColor} animate-bounce`}
+              style={{ animationDuration: "2.6s" }}
+            />
+            <span
+              className={`absolute top-1/2 right-12 w-2 h-2 rounded-full ${activeTheme.sparkleColor} animate-pulse`}
+            />
+          </div>
+        )}
 
         <div className="relative z-10 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-6">
           <div className="max-w-2xl">
             <div className="flex flex-wrap items-center gap-2 mb-3">
+              {campaign && (
+                <span
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-[10px] font-extrabold uppercase tracking-wider ${activeTheme.accentBadgeClass}`}
+                >
+                  <span>{activeTheme.emoji}</span>
+                  {campaign.title}
+                </span>
+              )}
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/12 border border-white/20 text-[10px] font-bold uppercase tracking-wider text-indigo-100">
                 <VerticalIcon className="w-3.5 h-3.5 text-cyan-300" />
                 {meta.label}
@@ -312,8 +407,16 @@ export function DashboardView() {
               {profile.businessName}
             </h1>
             <p className="mt-2 text-sm text-indigo-100/85 leading-relaxed max-w-xl">
-              {meta.subtitle}
+              {campaign?.message ? `${campaign.message} · ${meta.subtitle}` : meta.subtitle}
             </p>
+            {campaign?.ctaLabel && campaign?.ctaUrl && (
+              <Link
+                href={campaign.ctaUrl}
+                className="mt-3 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-bold text-white transition"
+              >
+                {campaign.ctaLabel} <ArrowUpRight className="w-3.5 h-3.5" />
+              </Link>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">

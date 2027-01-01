@@ -11,6 +11,8 @@ const createNotificationSchema = z.object({
   targetProfileId: z.string().trim().optional().nullable(),
   ctaLabel: z.string().trim().max(40).optional().nullable(),
   ctaUrl: z.string().trim().max(300).optional().nullable(),
+  startsAt: z.string().optional().nullable(),
+  expiresAt: z.string().optional().nullable(),
 });
 
 const patchNotificationSchema = z.object({
@@ -81,6 +83,8 @@ export async function POST(req: NextRequest) {
         targetProfileId: d.targetProfileId || null,
         ctaLabel: d.ctaLabel || null,
         ctaUrl: d.ctaUrl || null,
+        startsAt: d.startsAt ? new Date(d.startsAt) : null,
+        expiresAt: d.expiresAt ? new Date(d.expiresAt) : null,
         createdById: admin.id,
       },
     });

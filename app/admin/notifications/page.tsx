@@ -2,7 +2,8 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Bell, CheckCircle2, Pause, Play, Send, Trash2 } from "lucide-react";
+import { Bell, CheckCircle2, ImagePlus, Pause, Play, Send, Trash2 } from "lucide-react";
+import { BANNER_THEMES, extractThemeFromTitle } from "@/lib/banner-themes";
 
 interface NotificationRow {
   id: string;
@@ -53,7 +54,10 @@ function NotificationsContent() {
     ctaLabel: "",
     ctaUrl: "",
     imageUrl: "",
+    startsAt: "",
+    expiresAt: "",
   });
+  const [uploadingImg, setUploadingImg] = useState(false);
 
   const load = async () => {
     const res = await fetch("/api/admin/notifications", { cache: "no-store" });
@@ -94,13 +98,24 @@ function NotificationsContent() {
           targetProfileId: form.audience === "TENANT" ? form.targetProfileId || null : null,
           ctaLabel: form.ctaLabel || null,
           ctaUrl: form.ctaUrl || null,
+          startsAt: form.startsAt || null,
+          expiresAt: form.expiresAt || null,
         }),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         throw new Error(err.error || "Failed to send");
       }
-      setForm((p) => ({ ...p, title: "", message: "", ctaLabel: "", ctaUrl: "", imageUrl: "" }));
+      setForm((p) => ({
+        ...p,
+        title: "",
+        message: "",
+        ctaLabel: "",
+        ctaUrl: "",
+        imageUrl: "",
+        startsAt: "",
+        expiresAt: "",
+      }));
       await load();
       notify("Notification pushed live to tenant bell!");
     } catch (err) {
@@ -124,6 +139,28 @@ function NotificationsContent() {
     await load();
     notify("Notification deleted");
   };
+
+  const handleBannerUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingImg(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/admin/upload-banner", { method: "POST", body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Upload failed");
+      setForm((p) => ({ ...p, imageUrl: data.url }));
+      notify("Banner image uploaded!");
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Image upload failed");
+    } finally {
+      setUploadingImg(false);
+    }
+  };
+
+  const previewThemeMeta = extractThemeFromTitle(form.title || "Festive Campaign", form.type);
+  const previewTheme = BANNER_THEMES[previewThemeMeta.theme] || BANNER_THEMES.clean;
 
   return (
     <div className="space-y-6">
@@ -216,17 +253,82 @@ function NotificationsContent() {
           </div>
 
           {(form.type === "FESTIVAL" || form.type === "AD") && (
-            <div className="text-xs">
-              <label className="block font-bold text-slate-600 mb-1">
-                Realistic Background Image URL (Optional)
-              </label>
-              <input
-                type="url"
-                placeholder="https://images.unsplash.com/..."
-                value={form.imageUrl}
-                onChange={(e) => setForm((p) => ({ ...p, imageUrl: e.target.value }))}
-                className="w-full h-10 px-3.5 rounded-xl border border-slate-200 text-xs font-medium focus:border-indigo-500 focus:outline-none"
-              />
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">
+                  Banner Image (Upload or URL)
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    placeholder="https://... or /banners/..."
+                    value={form.imageUrl}
+                    onChange={(e) => setForm((p) => ({ ...p, imageUrl: e.target.value }))}
+                    className="flex-1 h-10 px-3.5 rounded-xl border border-slate-200 text-xs font-medium focus:border-indigo-500 focus:outline-none"
+                  />
+                  <label className="h-10 px-3 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0">
+                    <ImagePlus className="w-3.5 h-3.5" />
+                    <span>{uploadingImg ? "..." : "Upload"}</span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/gif"
+                      onChange={handleBannerUpload}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block font-bold text-slate-600 mb-1">Schedule Start (Optional)</label>
+                  <input
+                    type="datetime-local"
+                    value={form.startsAt}
+                    onChange={(e) => setForm((p) => ({ ...p, startsAt: e.target.value }))}
+                    className="w-full h-9 px-2.5 rounded-xl border border-slate-200 text-[11px] font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-600 mb-1">Auto-Expire (Optional)</label>
+                  <input
+                    type="datetime-local"
+                    value={form.expiresAt}
+                    onChange={(e) => setForm((p) => ({ ...p, expiresAt: e.target.value }))}
+                    className="w-full h-9 px-2.5 rounded-xl border border-slate-200 text-[11px] font-semibold"
+                  />
+                </div>
+              </div>
+
+              {/* Live Client Hero Preview */}
+              <div className="space-y-1">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                  Live Client Hero Preview
+                </span>
+                <div className={`relative overflow-hidden rounded-2xl border p-4 ${previewTheme.containerClass}`}>
+                  {form.imageUrl && (
+                    <>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={form.imageUrl}
+                        alt="Preview"
+                        className="pointer-events-none absolute inset-0 w-full h-full object-cover opacity-35"
+                      />
+                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0f172a]/90 via-[#1e1b4b]/70 to-transparent" />
+                    </>
+                  )}
+                  <div className="relative z-10 space-y-1">
+                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[9.5px] font-extrabold uppercase ${previewTheme.accentBadgeClass}`}>
+                      <span>{previewTheme.emoji}</span>
+                      {previewThemeMeta.cleanTitle || "Festive Banner"}
+                    </span>
+                    <div className="text-sm font-extrabold">Client Business Name</div>
+                    <p className="text-[11px] text-white/85 line-clamp-2">
+                      {form.message || "Your festive greeting or ad message will appear here."}
+                    </p>
+                  </div>
+                </div>
+              </div>
             </div>
           )}
 
