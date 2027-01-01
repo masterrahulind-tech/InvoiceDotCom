@@ -2357,6 +2357,35 @@
         .subscribe-form-footer #submit-footer:hover {
             box-shadow: 0 12px 26px rgba(103, 48, 227, 0.45) !important;
         }
+
+        @media (max-width: 767.98px) {
+            .subscribe-wrap {
+                position: relative !important;
+                z-index: 10 !important;
+                margin-top: 12px !important;
+                margin-bottom: 0 !important;
+                padding: 0 12px 18px 12px !important;
+            }
+            .subscribe-wrap .subscribe-form-footer {
+                position: relative !important;
+                top: auto !important;
+                bottom: auto !important;
+                margin-top: 8px !important;
+            }
+            .subscribe-form-footer #email-footer {
+                padding: 10px 14px !important;
+                font-size: 13px !important;
+                height: 42px !important;
+            }
+            .subscribe-form-footer #submit-footer {
+                height: 42px !important;
+                padding: 0 18px !important;
+                font-size: 12.5px !important;
+            }
+            .footer-section .footer-top {
+                padding-top: 56px !important;
+            }
+        }
     </style>
 </head>
 
@@ -4289,14 +4318,15 @@
             <div class="row justify-content-center">
                 <div class="col-md-6">
                     <div class="w-100 position-relative">
-                        <form action="#" method="post"
-                            class="subscribe-form subscribe-form-footer d-none d-md-block d-lg-block">
+                        <form id="idc-subscribe-form"
+                            class="subscribe-form subscribe-form-footer">
                             <div class="d-flex align-items-center">
-                                <input type="text" class="form-control input" id="email-footer" name="email"
+                                <input type="email" required class="form-control input" id="email-footer" name="email"
                                     placeholder="Enter your business email...">
                                 <input type="submit" class="button btn solid-btn" id="submit-footer" value="Subscribe"
                                     style="background: #4f46e5; border-color: #4f46e5;">
                             </div>
+                            <div id="idc-subscribe-status" style="display: none; margin-top: 14px;"></div>
                         </form>
                     </div>
                 </div>
@@ -4473,6 +4503,203 @@
         </div>
     </footer>
     <!--footer section end-->
+
+    <style>
+        @keyframes idcSubPop {
+            0% { opacity: 0; transform: translateY(18px) scale(0.92); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        @keyframes idcSparkFloat {
+            0%, 100% { transform: translateY(0) scale(1) rotate(0deg); opacity: 0.75; }
+            50% { transform: translateY(-7px) scale(1.3) rotate(18deg); opacity: 1; }
+        }
+        .idc-sub-popup-wrap {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            z-index: 9999;
+            width: min(390px, calc(100vw - 32px));
+        }
+        .idc-sub-card {
+            position: relative;
+            overflow: hidden;
+            border-radius: 20px;
+            padding: 18px 20px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            text-align: left;
+            animation: idcSubPop 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            box-shadow: 0 22px 50px rgba(15, 23, 42, 0.38);
+            backdrop-filter: blur(12px);
+        }
+        .idc-sub-card.success {
+            background: linear-gradient(135deg, #0f172a 0%, #312e81 55%, #065f46 100%);
+            border: 1.5px solid rgba(52, 211, 153, 0.55);
+            color: #ffffff;
+        }
+        .idc-sub-card.duplicate {
+            background: linear-gradient(135deg, #1e1b4b 0%, #78350f 100%);
+            border: 1.5px solid rgba(251, 191, 36, 0.55);
+            color: #ffffff;
+        }
+        .idc-sub-card.error {
+            background: linear-gradient(135deg, #450a0a 0%, #7f1d1d 100%);
+            border: 1.5px solid rgba(251, 113, 133, 0.5);
+            color: #ffffff;
+        }
+        .idc-sub-spark {
+            position: absolute;
+            border-radius: 999px;
+            pointer-events: none;
+            animation: idcSparkFloat 2s ease-in-out infinite;
+        }
+    </style>
+
+    <div id="idc-subscribe-popup" class="idc-sub-popup-wrap" style="display: none;"></div>
+
+    <script>
+        (function () {
+            var form = document.getElementById("idc-subscribe-form");
+            if (!form) return;
+            var hideTimer = null;
+
+            function renderStatus(kind, title, subtitle, email) {
+                var popupEl = document.getElementById("idc-subscribe-popup");
+                if (!popupEl) return;
+                if (hideTimer) window.clearTimeout(hideTimer);
+
+                popupEl.innerHTML = "";
+                var card = document.createElement("div");
+                card.className = "idc-sub-card " + kind;
+
+                if (kind === "success" || kind === "duplicate") {
+                    var sparks = [
+                        "top:10px;right:56px;width:8px;height:8px;background:#34d399;animation-delay:0s;",
+                        "bottom:12px;right:28px;width:6px;height:6px;background:#fbbf24;animation-delay:0.45s;",
+                        "top:16px;right:20px;width:7px;height:7px;background:#c084fc;animation-delay:0.9s;",
+                        "bottom:16px;left:54px;width:5px;height:5px;background:#38bdf8;animation-delay:1.3s;"
+                    ];
+                    sparks.forEach(function (css) {
+                        var sp = document.createElement("span");
+                        sp.className = "idc-sub-spark";
+                        sp.style.cssText = css;
+                        card.appendChild(sp);
+                    });
+                }
+
+                var iconWrap = document.createElement("div");
+                iconWrap.style.cssText = kind === "success"
+                    ? "width:42px;height:42px;border-radius:14px;background:linear-gradient(135deg,#10b981,#059669);display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 6px 18px rgba(16,185,129,0.45);"
+                    : kind === "duplicate"
+                    ? "width:42px;height:42px;border-radius:14px;background:linear-gradient(135deg,#f59e0b,#d97706);display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 6px 18px rgba(245,158,11,0.45);"
+                    : "width:42px;height:42px;border-radius:14px;background:#e11d48;display:flex;align-items:center;justify-content:center;flex-shrink:0;";
+                iconWrap.innerHTML = kind === "success"
+                    ? '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>'
+                    : '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+
+                var body = document.createElement("div");
+                body.style.cssText = "flex:1;min-width:0;";
+
+                var h = document.createElement("div");
+                h.style.cssText = "font-size:14px;font-weight:800;line-height:1.25;letter-spacing:-0.01em;";
+                h.textContent = title;
+
+                var p = document.createElement("div");
+                p.style.cssText = "font-size:12px;color:rgba(255,255,255,0.86);margin-top:3px;line-height:1.4;";
+                p.textContent = subtitle;
+                if (email) {
+                    var badge = document.createElement("span");
+                    badge.style.cssText = "display:inline-block;margin-left:5px;padding:1px 8px;border-radius:999px;background:rgba(255,255,255,0.16);color:#6ee7b7;font-weight:700;font-size:11px;";
+                    badge.textContent = email;
+                    p.appendChild(badge);
+                }
+
+                body.appendChild(h);
+                body.appendChild(p);
+
+                var closeBtn = document.createElement("button");
+                closeBtn.type = "button";
+                closeBtn.setAttribute("aria-label", "Dismiss");
+                closeBtn.textContent = "×";
+                closeBtn.style.cssText = "background:rgba(255,255,255,0.1);border:none;border-radius:8px;color:#ffffff;font-size:18px;line-height:1;cursor:pointer;padding:4px 8px;position:relative;z-index:2;";
+                closeBtn.onclick = function () { popupEl.style.display = "none"; };
+
+                card.appendChild(iconWrap);
+                card.appendChild(body);
+                card.appendChild(closeBtn);
+                popupEl.appendChild(card);
+                popupEl.style.display = "block";
+
+                hideTimer = window.setTimeout(function () {
+                    popupEl.style.display = "none";
+                }, 6500);
+            }
+
+            form.addEventListener("submit", async function (e) {
+                e.preventDefault();
+                var emailInput = document.getElementById("email-footer");
+                var submitBtn = document.getElementById("submit-footer");
+                var email = emailInput ? emailInput.value.trim() : "";
+                if (!email || !email.includes("@")) return;
+
+                if (submitBtn) {
+                    submitBtn.disabled = true;
+                    submitBtn.value = "Subscribing...";
+                }
+
+                try {
+                    var visitorKey = null;
+                    try {
+                        visitorKey = window.localStorage.getItem("idc_visitor_key");
+                    } catch (_) {}
+
+                    var res = await fetch("/api/visitors/track", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            visitorKey: visitorKey || undefined,
+                            email: email,
+                            pagePath: "/",
+                            source: "subscribe",
+                        }),
+                    });
+
+                    var data = await res.json().catch(function () { return {}; });
+                    if (res.status === 409 && data && data.duplicate) {
+                        renderStatus(
+                            "duplicate",
+                            "⚡ Already Subscribed!",
+                            "This email is already on our VIP list:",
+                            email
+                        );
+                        return;
+                    }
+                    if (!res.ok) throw new Error("Subscribe failed");
+
+                    if (emailInput) emailInput.value = "";
+                    renderStatus(
+                        "success",
+                        "✨ Subscribed! Welcome to InvoiceDotCom",
+                        "Product updates, GST alerts & festive offers will arrive at",
+                        email
+                    );
+                } catch (_) {
+                    renderStatus(
+                        "error",
+                        "Could not subscribe right now",
+                        "Please check your email address and try again.",
+                        ""
+                    );
+                } finally {
+                    if (submitBtn) {
+                        submitBtn.disabled = false;
+                        submitBtn.value = "Subscribe";
+                    }
+                }
+            });
+        })();
+    </script>
 
 </body>
 

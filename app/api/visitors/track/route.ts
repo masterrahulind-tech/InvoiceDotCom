@@ -14,6 +14,7 @@ const trackSchema = z.object({
   phone: z.string().trim().max(30).optional().nullable(),
   email: z.string().trim().max(160).optional().nullable(),
   businessName: z.string().trim().max(160).optional().nullable(),
+  source: z.string().trim().max(40).optional().nullable(),
 });
 
 function parseUserAgent(ua: string) {
@@ -104,7 +105,21 @@ export async function POST(req: NextRequest) {
         ? "IP_HEADERS"
         : null;
 
-    const hasLeadInfo = Boolean(d.name || d.phone || d.email || d.businessName);
+    const cleanEmail = d.email ? d.email.trim().toLowerCase() : null;
+    if (d.source === "subscribe" && cleanEmail) {
+      const duplicate = await prisma.visitorLead.findFirst({
+        where: { email: { equals: cleanEmail, mode: "insensitive" } },
+        select: { id: true },
+      });
+      if (duplicate) {
+        return NextResponse.json(
+          { ok: false, duplicate: true, error: "This email is already subscribed!" },
+          { status: 409 }
+        );
+      }
+    }
+
+    const hasLeadInfo = Boolean(d.name || d.phone || cleanEmail || d.businessName);
     const existing = await prisma.visitorLead.findUnique({
       where: { visitorKey },
       select: { id: true, leadStatus: true },
@@ -129,7 +144,7 @@ export async function POST(req: NextRequest) {
           referrer: d.referrer || null,
           name: d.name || null,
           phone: d.phone || null,
-          email: d.email || null,
+          email: cleanEmail,
           businessName: d.businessName || null,
           leadStatus: hasLeadInfo ? "LEAD" : "VISITOR",
         },
@@ -154,7 +169,7 @@ export async function POST(req: NextRequest) {
         ...(d.pagePath ? { pagePath: d.pagePath } : {}),
         ...(d.name ? { name: d.name } : {}),
         ...(d.phone ? { phone: d.phone } : {}),
-        ...(d.email ? { email: d.email } : {}),
+        ...(cleanEmail ? { email: cleanEmail } : {}),
         ...(d.businessName ? { businessName: d.businessName } : {}),
         ...(hasLeadInfo && existing.leadStatus === "VISITOR" ? { leadStatus: "LEAD" } : {}),
         visitCount: { increment: 1 },
