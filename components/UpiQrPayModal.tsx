@@ -120,7 +120,7 @@ export function UpiQrPayModal({
             <div className="flex flex-col items-center">
               <div className="p-3 rounded-2xl border-2 border-indigo-100 bg-white shadow-sm">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={qrUrl} alt="Dynamic UPI QR" className="w-44 h-44" />
+                <img src={qrUrl} alt="Dynamic UPI QR" loading="lazy" decoding="async" className="w-44 h-44" />
               </div>
               <div className="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 text-[11px] font-mono font-bold text-slate-700">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />

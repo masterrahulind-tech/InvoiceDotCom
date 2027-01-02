@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getActiveBusinessContext } from "@/lib/auth";
+import { buildPaginationMeta, parsePagination } from "@/lib/pagination";
 
 const createItemSchema = z.object({
   sku: z.string().trim().max(100).optional().nullable(),
@@ -28,34 +29,60 @@ export async function GET(req: Request) {
     const search = (searchParams.get("search") || "").trim();
     const category = (searchParams.get("category") || "").trim();
     const lowStockOnly = searchParams.get("lowStock") === "true";
+    const { page, limit, skip } = parsePagination(searchParams, 100, 300);
 
-    const items = await prisma.item.findMany({
-      where: {
-        businessProfileId: ctx.activeProfileId,
-        ...(search ? { name: { contains: search, mode: "insensitive" } } : {}),
-        ...(category ? { category } : {}),
-      },
-      include: {
-        stockMovements: {
-          take: 5,
-          orderBy: { createdAt: "desc" },
+    const where = {
+      businessProfileId: ctx.activeProfileId,
+      ...(search ? { name: { contains: search, mode: "insensitive" as const } } : {}),
+      ...(category ? { category } : {}),
+    };
+
+    const [items, total, allSummaryRows] = await Promise.all([
+      prisma.item.findMany({
+        where,
+        include: {
+          stockMovements: {
+            take: 5,
+            orderBy: { createdAt: "desc" },
+          },
         },
-      },
-      orderBy: { name: "asc" },
-    });
+        orderBy: { name: "asc" },
+        take: limit,
+        skip,
+      }),
+      prisma.item.count({ where }),
+      prisma.item.findMany({
+        where,
+        select: {
+          stockQty: true,
+          purchasePrice: true,
+          salePrice: true,
+          lowStockThreshold: true,
+        },
+      }),
+    ]);
 
     const filteredItems = lowStockOnly
       ? items.filter((item) => item.stockQty <= item.lowStockThreshold)
       : items;
 
-    const totalItemsCount = items.length;
-    const totalStockQty = items.reduce((acc, item) => acc + item.stockQty, 0);
-    const totalStockValuation = items.reduce((acc, item) => acc + item.stockQty * item.purchasePrice, 0);
-    const totalRetailValuation = items.reduce((acc, item) => acc + item.stockQty * item.salePrice, 0);
-    const lowStockCount = items.filter((item) => item.stockQty <= item.lowStockThreshold).length;
+    const totalItemsCount = allSummaryRows.length;
+    const totalStockQty = allSummaryRows.reduce((acc, item) => acc + item.stockQty, 0);
+    const totalStockValuation = allSummaryRows.reduce(
+      (acc, item) => acc + item.stockQty * item.purchasePrice,
+      0
+    );
+    const totalRetailValuation = allSummaryRows.reduce(
+      (acc, item) => acc + item.stockQty * item.salePrice,
+      0
+    );
+    const lowStockCount = allSummaryRows.filter(
+      (item) => item.stockQty <= item.lowStockThreshold
+    ).length;
 
     return NextResponse.json({
       items: filteredItems,
+      pagination: buildPaginationMeta(total, page, limit),
       summary: {
         totalItemsCount,
         totalStockQty,

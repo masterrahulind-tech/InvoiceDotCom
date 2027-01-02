@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { PageHeroBanner } from "@/components/PageHeroBanner";
 import {
   Receipt,
@@ -34,6 +35,7 @@ export function InvoicesView() {
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState("");
   const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search, 250);
 
   useEffect(() => {
     async function loadInvoices() {
@@ -53,15 +55,15 @@ export function InvoicesView() {
   }, [statusFilter]);
 
   const filteredInvoices = useMemo(() => {
-    if (!search.trim()) return invoices;
-    const s = search.trim().toLowerCase();
+    if (!debouncedSearch.trim()) return invoices;
+    const s = debouncedSearch.trim().toLowerCase();
     return invoices.filter(
       (inv) =>
         inv.invoiceNo.toLowerCase().includes(s) ||
         inv.client?.name?.toLowerCase().includes(s) ||
         inv.client?.gstin?.toLowerCase().includes(s)
     );
-  }, [invoices, search]);
+  }, [invoices, debouncedSearch]);
 
   const stats = useMemo(() => {
     const totalVal = filteredInvoices.reduce((s, i) => s + (i.totalAmount || 0), 0);

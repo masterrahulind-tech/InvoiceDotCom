@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Package, Search, Printer, Edit, Trash2 } from "lucide-react";
 import { PrintBarcodeModal } from "./PrintBarcodeModal";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 
 export interface InventoryItemRecord {
   id: string;
@@ -27,6 +28,7 @@ export function InventoryTable({
 }) {
   const [printItem, setPrintItem] = useState<InventoryItemRecord | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const debouncedSearch = useDebouncedValue(searchQuery, 250);
   const [stockFilter, setStockFilter] = useState<"all" | "in" | "low">("all");
 
   if (!items || items.length === 0) {
@@ -44,7 +46,7 @@ export function InventoryTable({
   }
 
   const filtered = items.filter((item) => {
-    const query = searchQuery.toLowerCase();
+    const query = debouncedSearch.toLowerCase();
     const matchesSearch =
       !query ||
       item.name?.toLowerCase().includes(query) ||

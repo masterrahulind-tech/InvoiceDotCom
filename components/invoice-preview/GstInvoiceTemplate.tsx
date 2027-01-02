@@ -105,7 +105,7 @@ export default function GstInvoiceTemplate({ invoice }: GstInvoiceProps) {
         <div>
           <div className="flex items-center gap-3">
             {businessProfile.logoUrl && (
-              <img src={businessProfile.logoUrl} alt="Logo" className="w-12 h-12 rounded-lg object-cover border border-slate-200" />
+              <img src={businessProfile.logoUrl} alt="Logo" loading="lazy" decoding="async" className="w-12 h-12 rounded-lg object-cover border border-slate-200" />
             )}
             <div>
               <h1 className="text-2xl font-black tracking-tight text-slate-900">{businessProfile.businessName}</h1>

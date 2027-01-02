@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import {
   CheckCircle2,
   Download,
@@ -64,6 +65,7 @@ export default function AdminVisitorsPage() {
   });
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search, 250);
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [toast, setToast] = useState<string | null>(null);
   const [editingNotesId, setEditingNotesId] = useState<string | null>(null);
@@ -130,7 +132,7 @@ export default function AdminVisitorsPage() {
 
   const filtered = visitors.filter((v) => {
     const matchesStatus = statusFilter === "ALL" || v.leadStatus === statusFilter;
-    const q = search.trim().toLowerCase();
+    const q = debouncedSearch.trim().toLowerCase();
     if (!q) return matchesStatus;
     return (
       matchesStatus &&

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getActiveBusinessContext } from "@/lib/auth";
 import { invoiceCreateSchema } from "@/lib/validators/invoice";
 import { computeInvoiceTotals } from "@/lib/invoice-tax";
+import { cacheDel } from "@/lib/redis";
 
 const recordPaymentSchema = z.object({
   amount: z.coerce.number().finite().positive("Payment amount must be greater than zero"),
@@ -216,22 +217,25 @@ export async function DELETE(
     await prisma.$transaction(async (tx) => {
       // Restore inventory stock deducted for INVOICE documents
       if (existing.documentType === "INVOICE") {
-        for (const item of existing.lineItems) {
-          if (item.itemId) {
-            await tx.item.updateMany({
-              where: { id: item.itemId, businessProfileId: existing.businessProfileId },
-              data: { stockQty: { increment: item.qty } },
-            });
-            await tx.stockMovement.create({
-              data: {
-                itemId: item.itemId,
+        const stockItems = existing.lineItems.filter((item) => Boolean(item.itemId));
+        if (stockItems.length > 0) {
+          await Promise.all([
+            ...stockItems.map((item) =>
+              tx.item.updateMany({
+                where: { id: item.itemId as string, businessProfileId: existing.businessProfileId },
+                data: { stockQty: { increment: item.qty } },
+              })
+            ),
+            tx.stockMovement.createMany({
+              data: stockItems.map((item) => ({
+                itemId: item.itemId as string,
                 changeQty: item.qty,
                 movementType: "return",
                 referenceId: existing.id,
                 notes: `Stock restored from deleted Invoice #${existing.invoiceNo}`,
-              },
-            });
-          }
+              })),
+            }),
+          ]);
         }
       }
 
@@ -246,6 +250,7 @@ export async function DELETE(
       await tx.invoice.delete({ where: { id } });
     });
 
+    await cacheDel(`dashboard:${existing.businessProfileId}`);
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Delete invoice error:", error);

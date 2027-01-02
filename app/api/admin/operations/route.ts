@@ -109,36 +109,45 @@ export async function POST() {
     },
   });
 
-  let sentCount = 0;
-  for (const sub of expiringSubs) {
-    const recentAlert = await prisma.systemNotification.findFirst({
-      where: {
-        targetProfileId: sub.businessProfileId,
-        type: "WARNING",
-        title: { contains: "Renewal" },
-        createdAt: { gte: last24h },
-      },
-      select: { id: true },
-    });
-    if (recentAlert) continue;
+  const profileIds = expiringSubs.map((s) => s.businessProfileId);
+  const existingAlerts =
+    profileIds.length > 0
+      ? await prisma.systemNotification.findMany({
+          where: {
+            targetProfileId: { in: profileIds },
+            type: "WARNING",
+            title: { contains: "Renewal" },
+            createdAt: { gte: last24h },
+          },
+          select: { targetProfileId: true },
+        })
+      : [];
+  const alreadyAlerted = new Set(
+    existingAlerts.map((a) => a.targetProfileId).filter(Boolean) as string[]
+  );
 
-    const expired = sub.currentPeriodEnd && sub.currentPeriodEnd < now;
-    await prisma.systemNotification.create({
-      data: {
+  const notificationsToCreate = expiringSubs
+    .filter((sub) => !alreadyAlerted.has(sub.businessProfileId))
+    .map((sub) => {
+      const expired = sub.currentPeriodEnd && sub.currentPeriodEnd < now;
+      return {
         title: expired ? "Subscription Renewal Overdue" : "Subscription Renewal Reminder",
         message: expired
           ? `Your ${sub.plan.name} plan expired on ${sub.currentPeriodEnd?.toLocaleDateString("en-IN")}. Renew now to avoid service interruption.`
           : `Your ${sub.plan.name} plan renews/expires on ${sub.currentPeriodEnd?.toLocaleDateString("en-IN")}. Keep your billing active.`,
-        type: "WARNING",
+        type: "WARNING" as const,
         targetVertical: "ALL",
         targetProfileId: sub.businessProfileId,
         ctaLabel: "Renew Plan",
         ctaUrl: "/dashboard",
         createdById: admin.id,
-      },
+      };
     });
-    sentCount += 1;
+
+  if (notificationsToCreate.length > 0) {
+    await prisma.systemNotification.createMany({ data: notificationsToCreate });
   }
+  const sentCount = notificationsToCreate.length;
 
   return NextResponse.json({
     scanned: expiringSubs.length,

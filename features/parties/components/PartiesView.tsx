@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { PageHeroBanner } from "@/components/PageHeroBanner";
 import {
   Users,
@@ -38,6 +39,7 @@ export function PartiesView() {
   });
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search, 300);
   const [partyTypeFilter, setPartyTypeFilter] = useState("");
 
   const [showAddModal, setShowAddModal] = useState(false);
@@ -57,7 +59,7 @@ export function PartiesView() {
   const loadParties = useCallback(async () => {
     try {
       setLoading(true);
-      const url = `/api/parties?search=${encodeURIComponent(search)}${
+      const url = `/api/parties?search=${encodeURIComponent(debouncedSearch)}${
         partyTypeFilter ? `&type=${partyTypeFilter}` : ""
       }`;
       const res = await fetch(url);
@@ -76,13 +78,13 @@ export function PartiesView() {
     } finally {
       setLoading(false);
     }
-  }, [search, partyTypeFilter]);
+  }, [debouncedSearch, partyTypeFilter]);
 
   useEffect(() => {
     let active = true;
     async function init() {
       try {
-        const url = `/api/parties?search=${encodeURIComponent(search)}${
+        const url = `/api/parties?search=${encodeURIComponent(debouncedSearch)}${
           partyTypeFilter ? `&type=${partyTypeFilter}` : ""
         }`;
         const res = await fetch(url);
@@ -107,7 +109,7 @@ export function PartiesView() {
     return () => {
       active = false;
     };
-  }, [search, partyTypeFilter]);
+  }, [debouncedSearch, partyTypeFilter]);
 
   const handleCreateParty = async (e: React.FormEvent) => {
     e.preventDefault();

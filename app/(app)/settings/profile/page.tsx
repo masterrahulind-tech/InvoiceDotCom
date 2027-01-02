@@ -278,7 +278,7 @@ export default function ProfileSettingsPage() {
           <div className="flex items-center gap-6">
             <div className="w-24 h-24 rounded-xl border border-gray-200 bg-gray-50 flex items-center justify-center overflow-hidden flex-shrink-0">
               {logoUrl ? (
-                <img src={logoUrl} alt="Business Logo" className="w-full h-full object-contain" />
+                <img src={logoUrl} alt="Business Logo" loading="lazy" decoding="async" className="w-full h-full object-contain" />
               ) : (
                 <span className="text-xs text-gray-400">No Logo</span>
               )}

@@ -589,7 +589,7 @@ export default function RestaurantOutletPage() {
                 <label className="relative w-20 h-20 rounded-full bg-[#f3f0ff] border-2 border-[#c7d2fe] flex items-center justify-center overflow-hidden cursor-pointer shrink-0">
                   {form.logoUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={form.logoUrl} alt="Outlet logo" className="w-full h-full object-cover" />
+                    <img src={form.logoUrl} alt="Outlet logo" loading="lazy" decoding="async" className="w-full h-full object-cover" />
                   ) : (
                     <span className="text-[11px] font-extrabold text-[#4f28c9] text-center px-2">
                       Add logo

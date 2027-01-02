@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getActiveBusinessContext } from "@/lib/auth";
+import { cachedFetch } from "@/lib/redis";
 import {
   FREE_TRIAL_DAYS,
   normalizeBusinessCategory,
@@ -62,10 +63,12 @@ export async function GET() {
       };
     }
 
-    const plansRawAll = await prisma.subscriptionPlan.findMany({
-      where: { active: true },
-      orderBy: { priceMonthly: "asc" },
-    });
+    const plansRawAll = await cachedFetch("plans:active:v1", 300, () =>
+      prisma.subscriptionPlan.findMany({
+        where: { active: true },
+        orderBy: { priceMonthly: "asc" },
+      })
+    );
     const plansRaw = ctx?.activeProfileId
       ? plansRawAll.filter((p) => planMatchesCategory(p.businessCategory, businessVertical))
       : plansRawAll;

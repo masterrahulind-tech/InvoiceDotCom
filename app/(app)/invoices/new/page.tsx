@@ -895,7 +895,7 @@ function InvoiceBuilderForm() {
             <div className="flex justify-between items-start mb-8 pt-2">
               <div>
                 {businessProfile?.logoUrl && (
-                  <img src={businessProfile.logoUrl} alt="Logo" className="max-h-12 object-contain mb-2" />
+                  <img src={businessProfile.logoUrl} alt="Logo" loading="lazy" decoding="async" className="max-h-12 object-contain mb-2" />
                 )}
                 <h1 className="text-xl font-black text-slate-900 tracking-tighter uppercase">
                   {documentType === "INVOICE" && hasGst ? "Tax Invoice" : 

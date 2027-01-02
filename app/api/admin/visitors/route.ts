@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin } from "@/lib/admin-auth";
+import { buildPaginationMeta, parsePagination } from "@/lib/pagination";
 
 const patchLeadSchema = z.object({
   id: z.string().min(1),
@@ -9,14 +10,18 @@ const patchLeadSchema = z.object({
   notes: z.string().max(1000).optional().nullable(),
 });
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   const admin = await requireSuperAdmin();
   if (!admin) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+  const { searchParams } = new URL(req.url);
+  const { page, limit, skip } = parsePagination(searchParams, 100, 250);
 
   const [visitors, agg] = await Promise.all([
     prisma.visitorLead.findMany({
       orderBy: { lastSeenAt: "desc" },
-      take: 250,
+      take: limit,
+      skip,
     }),
     prisma.visitorLead.aggregate({
       _count: { id: true },
@@ -39,6 +44,7 @@ export async function GET() {
       contactedOrConverted,
     },
     visitors,
+    pagination: buildPaginationMeta(agg._count.id, page, limit),
   });
 }
 

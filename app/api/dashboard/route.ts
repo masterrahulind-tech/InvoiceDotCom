@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getActiveBusinessContext } from "@/lib/auth";
+import { cachedFetch } from "@/lib/redis";
 
 export async function GET() {
   try {
@@ -11,7 +12,8 @@ export async function GET() {
 
     const businessProfileId = ctx.activeProfileId;
 
-    const [profile, invoices, parties, items, expenses, branchesCount] =
+    const payload = await cachedFetch(`dashboard:${businessProfileId}`, 30, async () => {
+      const [profile, invoices, parties, items, expenses, branchesCount] =
       await Promise.all([
         prisma.businessProfile.findUnique({
           where: { id: businessProfileId },
@@ -194,36 +196,39 @@ export async function GET() {
       };
     }
 
-    return NextResponse.json({
-      profile: {
-        ...profile,
-        planName: profile.subscription?.plan?.name || "Free",
-        branchesCount,
-      },
-      stats: {
-        totalInvoices: billedInvoices.length,
-        totalDocuments: invoices.length,
-        totalSales,
-        totalCollected,
-        totalReceivable,
-        totalOutputGst,
-        totalExpenses,
-        totalInputGst,
-        netGstPayable: Math.max(0, totalOutputGst - totalInputGst),
-        estimatedProfit: totalSales - totalExpenses,
-        totalParties: parties.length,
-        customersCount: parties.filter((p) => p.partyType === "customer").length,
-        suppliersCount: parties.filter((p) => p.partyType === "supplier").length,
-        totalItems: items.length,
-        lowStockCount: lowStockItems.length,
-        totalStockValue,
-      },
-      invoiceStatusCounts,
-      restaurantStats,
-      recentInvoices: invoices.slice(0, 6),
-      lowStockItems: lowStockItems.slice(0, 5),
-      recentExpenses: expenses.slice(0, 5),
+      return {
+        profile: {
+          ...profile,
+          planName: profile.subscription?.plan?.name || "Free",
+          branchesCount,
+        },
+        stats: {
+          totalInvoices: billedInvoices.length,
+          totalDocuments: invoices.length,
+          totalSales,
+          totalCollected,
+          totalReceivable,
+          totalOutputGst,
+          totalExpenses,
+          totalInputGst,
+          netGstPayable: Math.max(0, totalOutputGst - totalInputGst),
+          estimatedProfit: totalSales - totalExpenses,
+          totalParties: parties.length,
+          customersCount: parties.filter((p) => p.partyType === "customer").length,
+          suppliersCount: parties.filter((p) => p.partyType === "supplier").length,
+          totalItems: items.length,
+          lowStockCount: lowStockItems.length,
+          totalStockValue,
+        },
+        invoiceStatusCounts,
+        restaurantStats,
+        recentInvoices: invoices.slice(0, 6),
+        lowStockItems: lowStockItems.slice(0, 5),
+        recentExpenses: expenses.slice(0, 5),
+      };
     });
+
+    return NextResponse.json(payload);
   } catch (error) {
     console.error("GET /api/dashboard error:", error);
     return NextResponse.json(

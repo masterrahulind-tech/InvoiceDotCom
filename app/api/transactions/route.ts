@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getActiveBusinessContext } from "@/lib/auth";
+import { buildPaginationMeta, parsePagination } from "@/lib/pagination";
 
 export const dynamic = "force-dynamic";
 
@@ -21,18 +22,26 @@ const updateTxnSchema = z.object({
   amount: z.number().finite().positive().optional(),
 });
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   const ctx = await getActiveBusinessContext();
   if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const transactions = await prisma.cashflowTransaction.findMany({
-    where: { businessProfileId: ctx.activeProfileId },
-    orderBy: [{ txnDate: "desc" }, { createdAt: "desc" }],
-    take: 200,
-  });
+  const { searchParams } = new URL(req.url);
+  const { page, limit, skip } = parsePagination(searchParams, 100, 200);
+  const where = { businessProfileId: ctx.activeProfileId };
+
+  const [transactions, total] = await Promise.all([
+    prisma.cashflowTransaction.findMany({
+      where,
+      orderBy: [{ txnDate: "desc" }, { createdAt: "desc" }],
+      take: limit,
+      skip,
+    }),
+    prisma.cashflowTransaction.count({ where }),
+  ]);
 
   return NextResponse.json(
-    { transactions },
+    { transactions, pagination: buildPaginationMeta(total, page, limit) },
     { headers: { "Cache-Control": "no-store, max-age=0" } }
   );
 }

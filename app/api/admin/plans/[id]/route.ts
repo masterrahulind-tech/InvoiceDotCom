@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin } from "@/lib/admin-auth";
+import { cacheDel } from "@/lib/redis";
 
 const updatePlanSchema = z.object({
   name: z.string().trim().min(2).max(60).optional(),
@@ -84,6 +85,7 @@ export async function PATCH(
       },
     });
 
+    await cacheDel("plans:active:v1");
     return NextResponse.json({ plan });
   } catch (error) {
     console.error("Admin update plan error:", error);
@@ -122,6 +124,7 @@ export async function DELETE(
     }
 
     await prisma.subscriptionPlan.delete({ where: { id } });
+    await cacheDel("plans:active:v1");
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Admin delete plan error:", error);

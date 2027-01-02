@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin } from "@/lib/admin-auth";
+import { cacheDel } from "@/lib/redis";
 
 const createPlanSchema = z.object({
   name: z.string().trim().min(2, "Plan name must be at least 2 characters").max(60),
@@ -73,6 +74,7 @@ export async function POST(request: NextRequest) {
       },
     });
 
+    await cacheDel("plans:active:v1");
     return NextResponse.json({ plan }, { status: 201 });
   } catch (error) {
     console.error("Admin create plan error:", error);

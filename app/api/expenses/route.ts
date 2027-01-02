@@ -3,6 +3,8 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getActiveBusinessContext } from "@/lib/auth";
 import { checkServiceAccess } from "@/lib/server-entitlements";
+import { buildPaginationMeta, parsePagination } from "@/lib/pagination";
+import { cacheDel } from "@/lib/redis";
 
 const createExpenseSchema = z.object({
   category: z.string().trim().min(1, "Category is required").max(100),
@@ -34,24 +36,35 @@ export async function GET(req: Request) {
 
     const { searchParams } = new URL(req.url);
     const category = (searchParams.get("category") || "").trim();
+    const { page, limit, skip } = parsePagination(searchParams, 50, 200);
 
-    const expenses = await prisma.expense.findMany({
-      where: {
-        businessProfileId: ctx.activeProfileId,
-        ...(category ? { category } : {}),
-      },
-      orderBy: { date: "desc" },
-    });
+    const where = {
+      businessProfileId: ctx.activeProfileId,
+      ...(category ? { category } : {}),
+    };
 
-    const totalExpense = expenses.reduce((acc, exp) => acc + exp.amount, 0);
-    const totalInputGst = expenses.reduce((acc, exp) => acc + exp.taxAmount, 0);
+    const [expenses, total, agg] = await Promise.all([
+      prisma.expense.findMany({
+        where,
+        orderBy: { date: "desc" },
+        take: limit,
+        skip,
+      }),
+      prisma.expense.count({ where }),
+      prisma.expense.aggregate({
+        where,
+        _sum: { amount: true, taxAmount: true },
+        _count: { id: true },
+      }),
+    ]);
 
     return NextResponse.json({
       expenses,
+      pagination: buildPaginationMeta(total, page, limit),
       summary: {
-        totalExpensesCount: expenses.length,
-        totalExpense,
-        totalInputGst,
+        totalExpensesCount: agg._count.id,
+        totalExpense: agg._sum.amount ?? 0,
+        totalInputGst: agg._sum.taxAmount ?? 0,
       },
     });
   } catch (error) {
@@ -102,6 +115,8 @@ export async function POST(req: Request) {
         notes: data.notes || null,
       },
     });
+
+    await cacheDel(`dashboard:${ctx.activeProfileId}`);
 
     return NextResponse.json(expense, { status: 201 });
   } catch (error) {

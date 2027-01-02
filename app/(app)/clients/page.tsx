@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 
 interface Client {
   id: string;
@@ -25,6 +26,7 @@ export default function ClientsPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const debouncedSearch = useDebouncedValue(searchQuery, 250);
 
   // Form state
   const [name, setName] = useState("");
@@ -137,9 +139,9 @@ export default function ClientsPage() {
 
   const filteredClients = clients.filter(
     (c) =>
-      c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (c.phone && c.phone.includes(searchQuery)) ||
-      (c.email && c.email.toLowerCase().includes(searchQuery.toLowerCase()))
+      c.name.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
+      (c.phone && c.phone.includes(debouncedSearch)) ||
+      (c.email && c.email.toLowerCase().includes(debouncedSearch.toLowerCase()))
   );
 
   if (loading) {

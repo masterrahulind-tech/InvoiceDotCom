@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { 
   Package, 
   Plus, 
@@ -26,6 +27,7 @@ export function InventoryView() {
   });
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search, 300);
   const [filterLowStock, setFilterLowStock] = useState(false);
 
   // Modals state
@@ -72,7 +74,7 @@ export function InventoryView() {
   const loadItems = async () => {
     try {
       setLoading(true);
-      const url = `/api/items?search=${encodeURIComponent(search)}${filterLowStock ? "&lowStock=true" : ""}`;
+      const url = `/api/items?search=${encodeURIComponent(debouncedSearch)}${filterLowStock ? "&lowStock=true" : ""}`;
       const res = await fetch(url);
       const data = await res.json();
       setItems(data.items || []);
@@ -86,7 +88,7 @@ export function InventoryView() {
 
   useEffect(() => {
     loadItems();
-  }, [search, filterLowStock]);
+  }, [debouncedSearch, filterLowStock]);
 
   const handleCreateItem = async (e: React.FormEvent) => {
     e.preventDefault();

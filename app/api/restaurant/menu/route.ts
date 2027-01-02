@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getActiveBusinessContext } from "@/lib/auth";
 import { getBestSellerMap } from "@/lib/restaurant-bestseller";
+import { cachedFetch, cacheDel } from "@/lib/redis";
 
 const categorySchema = z.object({
   kind: z.literal("category"),
@@ -44,34 +45,37 @@ export async function GET() {
     const ctx = await getActiveBusinessContext();
     if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const [categories, itemsRaw, bestSellerMap] = await Promise.all([
-      prisma.menuCategory.findMany({
-        where: { businessProfileId: ctx.activeProfileId },
-        orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-      }),
-      prisma.menuItem.findMany({
-        where: { businessProfileId: ctx.activeProfileId },
-        include: { category: { select: { id: true, name: true, color: true } } },
-        orderBy: { name: "asc" },
-      }),
-      getBestSellerMap(ctx.activeProfileId),
-    ]);
+    const payload = await cachedFetch(`menu:${ctx.activeProfileId}`, 60, async () => {
+      const [categories, itemsRaw, bestSellerMap] = await Promise.all([
+        prisma.menuCategory.findMany({
+          where: { businessProfileId: ctx.activeProfileId },
+          orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+        }),
+        prisma.menuItem.findMany({
+          where: { businessProfileId: ctx.activeProfileId },
+          include: { category: { select: { id: true, name: true, color: true } } },
+          orderBy: { name: "asc" },
+        }),
+        getBestSellerMap(ctx.activeProfileId),
+      ]);
 
-    const items = itemsRaw.map((item) => {
-      const bs = bestSellerMap.get(item.id);
-      return {
-        ...item,
-        totalOrderedQty: bs?.totalOrderedQty ?? 0,
-        orderCount: bs?.orderCount ?? 0,
-        revenue: bs?.revenue ?? 0,
-        bestSellerRank: bs?.bestSellerRank ?? null,
-        isBestSeller: bs?.isBestSeller ?? false,
-      };
+      const items = itemsRaw.map((item) => {
+        const bs = bestSellerMap.get(item.id);
+        return {
+          ...item,
+          totalOrderedQty: bs?.totalOrderedQty ?? 0,
+          orderCount: bs?.orderCount ?? 0,
+          revenue: bs?.revenue ?? 0,
+          bestSellerRank: bs?.bestSellerRank ?? null,
+          isBestSeller: bs?.isBestSeller ?? false,
+        };
+      });
+
+      const bestSellerCount = items.filter((i) => i.isBestSeller).length;
+      return { categories, items, bestSellerCount };
     });
 
-    const bestSellerCount = items.filter((i) => i.isBestSeller).length;
-
-    return NextResponse.json({ categories, items, bestSellerCount });
+    return NextResponse.json(payload);
   } catch (error) {
     console.error("GET /api/restaurant/menu error:", error);
     return NextResponse.json({ error: "Failed to load menu" }, { status: 500 });
@@ -215,6 +219,7 @@ export async function PATCH(req: Request) {
       include: { category: { select: { id: true, name: true, color: true } } },
     });
 
+    await cacheDel(`menu:${ctx.activeProfileId}`);
     return NextResponse.json({ item });
   } catch (error) {
     console.error("PATCH /api/restaurant/menu error:", error);
@@ -242,6 +247,7 @@ export async function DELETE(req: Request) {
       });
     }
 
+    await cacheDel(`menu:${ctx.activeProfileId}`);
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("DELETE /api/restaurant/menu error:", error);

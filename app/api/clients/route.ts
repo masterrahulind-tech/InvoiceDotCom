@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getActiveBusinessContext } from "@/lib/auth";
 import { clientSchema } from "@/lib/validators/client";
+import { buildPaginationMeta, parsePagination } from "@/lib/pagination";
 
 // GET — list all clients for the authenticated user's active business profiles
 export async function GET(request: NextRequest) {
@@ -12,18 +13,27 @@ export async function GET(request: NextRequest) {
 
   const { searchParams } = new URL(request.url);
   const businessProfileId = searchParams.get("businessProfileId");
+  const { page, limit, skip } = parsePagination(searchParams, 100, 300);
 
   const where =
     businessProfileId && ctx.businessProfileIds.includes(businessProfileId)
       ? { businessProfileId }
       : { businessProfileId: { in: ctx.businessProfileIds } };
 
-  const clients = await prisma.client.findMany({
-    where,
-    orderBy: { name: "asc" },
-  });
+  const [clients, total] = await Promise.all([
+    prisma.client.findMany({
+      where,
+      orderBy: { name: "asc" },
+      take: limit,
+      skip,
+    }),
+    prisma.client.count({ where }),
+  ]);
 
-  return NextResponse.json({ clients });
+  return NextResponse.json({
+    clients,
+    pagination: buildPaginationMeta(total, page, limit),
+  });
 }
 
 // POST — create a new client

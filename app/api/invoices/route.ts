@@ -5,6 +5,8 @@ import { getActiveBusinessContext } from "@/lib/auth";
 import { invoiceCreateSchema } from "@/lib/validators/invoice";
 import { computeInvoiceTotals } from "@/lib/invoice-tax";
 import { FREE_TRIAL_DAYS, resolveTenantQuotas, resolveTenantServices } from "@/lib/entitlements";
+import { buildPaginationMeta, parsePagination } from "@/lib/pagination";
+import { cacheDel } from "@/lib/redis";
 
 // GET — list all invoices with GST & Client details
 export async function GET(request: NextRequest) {
@@ -27,22 +29,32 @@ export async function GET(request: NextRequest) {
       );
     }
 
+    const { page, limit, skip } = parsePagination(searchParams, 50, 200);
+
     const where: Prisma.InvoiceWhereInput = { businessProfileId };
     if (clientId) where.clientId = clientId;
     if (status) where.status = status;
 
-    const invoices = await prisma.invoice.findMany({
-      where,
-      include: {
-        client: true,
-        businessProfile: true,
-        lineItems: true,
-        payments: true,
-      },
-      orderBy: { createdAt: "desc" },
-    });
+    const [invoices, total] = await Promise.all([
+      prisma.invoice.findMany({
+        where,
+        include: {
+          client: true,
+          businessProfile: true,
+          lineItems: true,
+          payments: true,
+        },
+        orderBy: { createdAt: "desc" },
+        take: limit,
+        skip,
+      }),
+      prisma.invoice.count({ where }),
+    ]);
 
-    return NextResponse.json({ invoices });
+    return NextResponse.json({
+      invoices,
+      pagination: buildPaginationMeta(total, page, limit),
+    });
   } catch (error) {
     console.error("Fetch invoices error:", error);
     return NextResponse.json({ error: "Failed to fetch invoices" }, { status: 500 });
@@ -305,28 +317,32 @@ export async function POST(request: NextRequest) {
 
       // Deduct stock ONLY for INVOICE documents and strictly within businessProfileId
       if (documentType === "INVOICE") {
-        for (const item of computedLineItems) {
-          if (item.itemId) {
-            await tx.item.updateMany({
-              where: { id: item.itemId, businessProfileId },
-              data: { stockQty: { decrement: item.qty } },
-            });
-            await tx.stockMovement.create({
-              data: {
-                itemId: item.itemId,
+        const stockItems = computedLineItems.filter((item) => Boolean(item.itemId));
+        if (stockItems.length > 0) {
+          await Promise.all([
+            ...stockItems.map((item) =>
+              tx.item.updateMany({
+                where: { id: item.itemId as string, businessProfileId },
+                data: { stockQty: { decrement: item.qty } },
+              })
+            ),
+            tx.stockMovement.createMany({
+              data: stockItems.map((item) => ({
+                itemId: item.itemId as string,
                 changeQty: -item.qty,
                 movementType: "sale",
                 referenceId: createdInvoice.id,
                 notes: `Sale in Invoice #${finalInvoiceNo}`,
-              },
-            });
-          }
+              })),
+            }),
+          ]);
         }
       }
 
       return createdInvoice;
     });
 
+    await cacheDel(`dashboard:${businessProfileId}`);
     return NextResponse.json({ invoice }, { status: 201 });
   } catch (error) {
     console.error("Create invoice error:", error);
