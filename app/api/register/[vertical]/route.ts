@@ -11,6 +11,12 @@ import {
 } from "@/lib/auth";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { getVerticalRegisterConfig } from "@/lib/vertical-register-config";
+import {
+  evaluateRegistrationCoupon,
+  resolveRegistrationPlanPricing,
+  verifyRazorpaySignature,
+} from "@/lib/razorpay-register";
+import { recordTelemetry } from "@/lib/telemetry";
 
 const registerSchema = z.object({
   fullName: z.string().trim().min(2, "Full name is required").max(120).optional(),
@@ -24,6 +30,10 @@ const registerSchema = z.object({
   address: z.string().trim().max(400).optional().nullable(),
   planId: z.string().trim().optional().default("free"),
   billingCycle: z.enum(["monthly", "yearly"]).optional().default("monthly"),
+  couponCode: z.string().trim().optional(),
+  razorpay_order_id: z.string().trim().optional(),
+  razorpay_payment_id: z.string().trim().optional(),
+  razorpay_signature: z.string().trim().optional(),
 });
 
 export async function POST(
@@ -108,25 +118,56 @@ export async function POST(
         );
       }
 
-      const existingBiz = await prisma.businessProfile.findFirst({
-        where: {
-          businessName: { equals: d.businessName.trim(), mode: "insensitive" },
-          vertical: config.verticalId,
-        },
-        select: { id: true },
+      const passwordHash = await hash(d.password, 12);
+      sessionIdentifier = cleanId;
+      sessionName = d.fullName.trim();
+
+      // Defer creating User until after payment verification if paid plan
+      const checkFree = await prisma.subscriptionPlan.findFirst({
+        where: { priceMonthly: 0, active: true },
+        orderBy: { createdAt: "asc" },
       });
-      if (existingBiz) {
-        return NextResponse.json(
-          {
-            error: "This business name is already registered. Redirecting you to Login...",
-            alreadyRegistered: true,
-            redirectTo: "/login",
-          },
-          { status: 409 }
-        );
+      const checkSelected =
+        d.planId && d.planId !== "free" && d.planId !== checkFree?.id
+          ? await prisma.subscriptionPlan.findFirst({ where: { id: d.planId, active: true } })
+          : checkFree;
+      if (checkSelected) {
+        const checkPricing = resolveRegistrationPlanPricing(checkSelected, d.billingCycle);
+        const checkCoupon = await evaluateRegistrationCoupon({
+          couponCode: d.couponCode,
+          vertical: config.verticalId,
+          planId: checkSelected.id,
+          planName: checkSelected.name,
+          baseAmount: checkPricing.amount,
+        });
+        if (!checkCoupon.ok) {
+          return NextResponse.json({ error: checkCoupon.error }, { status: checkCoupon.status });
+        }
+        if (checkCoupon.finalAmount > 0) {
+          if (!d.razorpay_order_id || !d.razorpay_payment_id || !d.razorpay_signature) {
+            return NextResponse.json(
+              {
+                requiresPayment: true,
+                error: `Payment of ₹${checkCoupon.finalAmount} is required to register with ${checkSelected.name}.`,
+              },
+              { status: 402 }
+            );
+          }
+          if (
+            !verifyRazorpaySignature({
+              orderId: d.razorpay_order_id,
+              paymentId: d.razorpay_payment_id,
+              signature: d.razorpay_signature,
+            })
+          ) {
+            return NextResponse.json(
+              { error: "Payment signature verification failed. Please complete payment." },
+              { status: 400 }
+            );
+          }
+        }
       }
 
-      const passwordHash = await hash(d.password, 12);
       const createdUser = await prisma.user.create({
         data: {
           name: d.fullName.trim(),
@@ -137,11 +178,10 @@ export async function POST(
       });
 
       targetUserId = createdUser.id;
-      sessionIdentifier = cleanId;
-      sessionName = createdUser.name;
     } else {
       const existingBiz = await prisma.businessProfile.findFirst({
         where: {
+          userId: targetUserId,
           businessName: { equals: d.businessName.trim(), mode: "insensitive" },
           vertical: config.verticalId,
         },
@@ -150,9 +190,9 @@ export async function POST(
       if (existingBiz) {
         return NextResponse.json(
           {
-            error: "This business name is already registered. Redirecting to Login...",
+            error: "You already have a business registered with this name.",
             alreadyRegistered: true,
-            redirectTo: "/login",
+            redirectTo: "/dashboard",
           },
           { status: 409 }
         );
@@ -180,7 +220,47 @@ export async function POST(
       const dbPlan = await prisma.subscriptionPlan.findFirst({
         where: { id: d.planId, active: true },
       });
-      if (dbPlan) selectedPlan = dbPlan;
+      if (!dbPlan) {
+        return NextResponse.json({ error: "Selected subscription plan not found." }, { status: 404 });
+      }
+      selectedPlan = dbPlan;
+    }
+
+    const planPricing = resolveRegistrationPlanPricing(selectedPlan, d.billingCycle);
+    const couponEval = await evaluateRegistrationCoupon({
+      couponCode: d.couponCode,
+      vertical: config.verticalId,
+      planId: selectedPlan.id,
+      planName: selectedPlan.name,
+      baseAmount: planPricing.amount,
+    });
+    if (!couponEval.ok) {
+      return NextResponse.json({ error: couponEval.error }, { status: couponEval.status });
+    }
+    const { finalAmount, discountAmount, coupon: appliedCoupon } = couponEval;
+    const isPaidPlan = finalAmount > 0;
+    if (isPaidPlan) {
+      if (!d.razorpay_order_id || !d.razorpay_payment_id || !d.razorpay_signature) {
+        return NextResponse.json(
+          {
+            requiresPayment: true,
+            error: `Payment of ₹${finalAmount} is required to register with ${selectedPlan.name}.`,
+          },
+          { status: 402 }
+        );
+      }
+      if (
+        !verifyRazorpaySignature({
+          orderId: d.razorpay_order_id,
+          paymentId: d.razorpay_payment_id,
+          signature: d.razorpay_signature,
+        })
+      ) {
+        return NextResponse.json(
+          { error: "Payment signature verification failed. Please complete payment." },
+          { status: 400 }
+        );
+      }
     }
 
     const cleanGstin = d.gstin ? d.gstin.trim().toUpperCase() : null;
@@ -220,14 +300,13 @@ export async function POST(
         },
       });
 
-      const periodEnd = new Date();
-      periodEnd.setDate(periodEnd.getDate() + (d.billingCycle === "yearly" ? 365 : 30));
+      const periodEnd = new Date(Date.now() + planPricing.periodDays * 24 * 60 * 60 * 1000);
 
       await tx.tenantSubscription.create({
         data: {
           businessProfileId: profile.id,
           planId: selectedPlan.id,
-          status: selectedPlan.priceMonthly > 0 ? "trialing" : "active",
+          status: "active",
           currentPeriodEnd: periodEnd,
         },
       });
@@ -243,8 +322,37 @@ export async function POST(
         });
       }
 
+      if (appliedCoupon) {
+        await tx.promoCoupon.update({
+          where: { id: appliedCoupon.id },
+          data: { usedCount: { increment: 1 } },
+        });
+      }
+
       return profile;
     });
+
+    if (isPaidPlan || appliedCoupon) {
+      await recordTelemetry({
+        userId: targetUserId,
+        businessProfileId: result.id,
+        eventType: "SUBSCRIPTION",
+        request: req,
+        amount: finalAmount,
+        metadata: {
+          action: isPaidPlan
+            ? "razorpay_registration_payment_verified"
+            : "registration_coupon_activated",
+          razorpay_order_id: d.razorpay_order_id || null,
+          razorpay_payment_id: d.razorpay_payment_id || null,
+          planId: selectedPlan.id,
+          planName: selectedPlan.name,
+          billingCycle: d.billingCycle,
+          appliedCoupon: appliedCoupon?.code || null,
+          discountAmount,
+        },
+      });
+    }
 
     const token = await createSession({
       id: targetUserId,

@@ -5,23 +5,31 @@ import { planMatchesCategory } from "@/lib/entitlements";
 
 export async function POST(req: NextRequest) {
   const ctx = await getActiveBusinessContext();
-  if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   try {
     const body = await req.json();
     const code = typeof body?.code === "string" ? body.code.trim().toUpperCase() : "";
     const planId = typeof body?.planId === "string" ? body.planId : "";
+    const requestedVertical =
+      typeof body?.vertical === "string" ? body.vertical.trim() : "";
+    if (!ctx && !requestedVertical) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
     if (!code) {
       return NextResponse.json({ error: "Enter a coupon code" }, { status: 400 });
     }
 
     const [coupon, profile] = await Promise.all([
       prisma.promoCoupon.findUnique({ where: { code } }),
-      prisma.businessProfile.findUnique({
-        where: { id: ctx.activeProfileId },
-        select: { vertical: true },
-      }),
+      ctx?.activeProfileId
+        ? prisma.businessProfile.findUnique({
+            where: { id: ctx.activeProfileId },
+            select: { vertical: true },
+          })
+        : Promise.resolve(null),
     ]);
+
+    const effectiveVertical = profile?.vertical || requestedVertical || "other";
 
     if (!coupon || !coupon.active) {
       return NextResponse.json({ error: "Invalid or inactive coupon code" }, { status: 404 });
@@ -36,7 +44,7 @@ export async function POST(req: NextRequest) {
     if (
       coupon.targetCategories &&
       coupon.targetCategories !== "ALL" &&
-      !planMatchesCategory(coupon.targetCategories, profile?.vertical || "other")
+      !planMatchesCategory(coupon.targetCategories, effectiveVertical)
     ) {
       return NextResponse.json(
         { error: "This coupon is not valid for your business category" },

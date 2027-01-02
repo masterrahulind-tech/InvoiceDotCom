@@ -17,6 +17,7 @@ import {
 import { GoogleAuthButton, AuthDivider } from "@/features/auth/components/AuthShell";
 import { INDIAN_STATES, parseGstinDetails } from "@/lib/india-states";
 import type { VerticalRegisterConfig } from "@/lib/vertical-register-config";
+import { loadRazorpayScript } from "@/lib/razorpay-client";
 
 export interface VerticalPlanOption {
   id: string;
@@ -55,6 +56,14 @@ export function VerticalDirectRegisterView({
 
   const [billingCycle, setBillingCycle] = useState<"monthly" | "yearly">("monthly");
   const [selectedPlanId, setSelectedPlanId] = useState<string>(plans[0]?.id || "free");
+  const [couponInput, setCouponInput] = useState("");
+  const [applyingCoupon, setApplyingCoupon] = useState(false);
+  const [appliedCoupon, setAppliedCoupon] = useState<{
+    code: string;
+    discountType: "PERCENT" | "FLAT";
+    discountValue: number;
+    targetPlanIds?: string;
+  } | null>(null);
 
   const handleGstinChange = (raw: string) => {
     const upper = raw.toUpperCase();
@@ -63,51 +72,181 @@ export function VerticalDirectRegisterView({
     if (parsed.stateCode) setStateCode(parsed.stateCode);
   };
 
+  const selectedPlan = plans.find((p) => p.id === selectedPlanId) || plans[0];
+  const selectedIsYearly =
+    selectedPlan &&
+    (selectedPlan.durationDays === 365 ||
+      (billingCycle === "yearly" && selectedPlan.priceYearly > 0));
+  const selectedRawPrice = selectedPlan
+    ? selectedIsYearly
+      ? selectedPlan.priceYearly || selectedPlan.priceMonthly
+      : selectedPlan.priceMonthly
+    : 0;
+  const selectedCouponAllowed =
+    Boolean(appliedCoupon) &&
+    selectedPlan &&
+    (!appliedCoupon?.targetPlanIds ||
+      appliedCoupon.targetPlanIds === "ALL" ||
+      appliedCoupon.targetPlanIds.split(",").map((s) => s.trim()).includes(selectedPlan.id));
+  const selectedDiscount =
+    appliedCoupon && selectedCouponAllowed && selectedRawPrice > 0
+      ? appliedCoupon.discountType === "PERCENT"
+        ? Math.round((selectedRawPrice * appliedCoupon.discountValue) / 100)
+        : Math.min(selectedRawPrice, appliedCoupon.discountValue)
+      : 0;
+  const selectedPrice = Math.max(0, selectedRawPrice - selectedDiscount);
+
+  const handleApplyCoupon = async () => {
+    if (!couponInput.trim()) return;
+    setApplyingCoupon(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/plans/coupon", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: couponInput.trim(), vertical: config.verticalId }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setAppliedCoupon(null);
+        setError(data.error || "Invalid coupon code");
+        return;
+      }
+      setAppliedCoupon(data.coupon);
+    } finally {
+      setApplyingCoupon(false);
+    }
+  };
+
+  const completeRegistration = async (paymentProof?: {
+    razorpay_order_id: string;
+    razorpay_payment_id: string;
+    razorpay_signature: string;
+  }) => {
+    const res = await fetch(`/api/register/${config.slug}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...(loggedInUser
+          ? {}
+          : {
+              fullName: fullName.trim(),
+              identifier: identifier.trim(),
+              password,
+            }),
+        businessName: businessName.trim(),
+        entityType,
+        gstin: gstin.trim() || null,
+        stateCode,
+        upiId: upiId.trim() || null,
+        address: address.trim() || null,
+        planId: selectedPlanId,
+        billingCycle,
+        couponCode: selectedCouponAllowed ? appliedCoupon?.code : undefined,
+        ...(paymentProof || {}),
+      }),
+    });
+
+    const data = await res.json();
+    if (!res.ok) {
+      setError(data.error || "Registration failed. Please verify your details.");
+      if (res.status === 409 || data.alreadyRegistered) {
+        const target = `/login?identifier=${encodeURIComponent(identifier.trim())}&notice=already_registered`;
+        window.setTimeout(() => {
+          router.replace(target);
+        }, 900);
+      }
+      setSubmitting(false);
+      return;
+    }
+
+    router.push(data.redirectTo || "/dashboard");
+    router.refresh();
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setSubmitting(true);
 
     try {
-      const res = await fetch(`/api/register/${config.slug}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...(loggedInUser
-            ? {}
-            : {
-                fullName: fullName.trim(),
-                identifier: identifier.trim(),
-                password,
-              }),
-          businessName: businessName.trim(),
-          entityType,
-          gstin: gstin.trim() || null,
-          stateCode,
-          upiId: upiId.trim() || null,
-          address: address.trim() || null,
-          planId: selectedPlanId,
-          billingCycle,
-        }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "Registration failed. Please verify your details.");
-        if (res.status === 409 || data.alreadyRegistered) {
-          const target = `/login?identifier=${encodeURIComponent(identifier.trim())}&notice=already_registered`;
-          window.setTimeout(() => {
-            router.replace(target);
-          }, 900);
-        }
+      if (selectedPrice <= 0) {
+        await completeRegistration();
         return;
       }
 
-      router.push(data.redirectTo || "/dashboard");
-      router.refresh();
+      const orderRes = await fetch("/api/payments/razorpay/register-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          planId: selectedPlanId,
+          billingCycle,
+          identifier: loggedInUser ? loggedInUser.identifier : identifier.trim(),
+          businessName: businessName.trim(),
+          vertical: config.verticalId,
+          fullName: loggedInUser ? loggedInUser.name : fullName.trim(),
+          couponCode: selectedCouponAllowed ? appliedCoupon?.code : undefined,
+        }),
+      });
+      const orderData = await orderRes.json().catch(() => ({}));
+      if (!orderRes.ok) {
+        setError(orderData.error || "Could not initiate payment.");
+        if (orderRes.status === 409 || orderData.alreadyRegistered) {
+          const target = `/login?identifier=${encodeURIComponent(identifier.trim())}&notice=already_registered`;
+          window.setTimeout(() => router.replace(target), 900);
+        }
+        setSubmitting(false);
+        return;
+      }
+
+      if (orderData.freeActivation) {
+        await completeRegistration();
+        return;
+      }
+
+      const loaded = await loadRazorpayScript();
+      if (!loaded || !window.Razorpay) {
+        setError("Could not load Razorpay Checkout. Please check your internet connection.");
+        setSubmitting(false);
+        return;
+      }
+
+      const rzp = new window.Razorpay({
+        key: orderData.keyId,
+        amount: orderData.amount,
+        currency: orderData.currency || "INR",
+        name: "InvoiceDotCom (IDC)",
+        description: `${orderData.planName} — ${businessName.trim()}`,
+        order_id: orderData.orderId,
+        prefill: orderData.prefill || {},
+        theme: { color: "#6730e3" },
+        modal: {
+          ondismiss: () => {
+            setSubmitting(false);
+          },
+        },
+        handler: async (response: {
+          razorpay_order_id: string;
+          razorpay_payment_id: string;
+          razorpay_signature: string;
+        }) => {
+          try {
+            await completeRegistration(response);
+          } catch {
+            setError("Payment succeeded but registration failed. Contact support.");
+            setSubmitting(false);
+          }
+        },
+      });
+
+      rzp.on("payment.failed", (resp) => {
+        setError(resp?.error?.description || "Payment failed. Please try again.");
+        setSubmitting(false);
+      });
+
+      rzp.open();
     } catch {
       setError("Network error. Please try again.");
-    } finally {
       setSubmitting(false);
     }
   };
@@ -323,7 +462,25 @@ export function VerticalDirectRegisterView({
                 <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
                   <Crown className="w-3.5 h-3.5 text-amber-500" /> 3. Choose Plan
                 </h3>
-                <div className="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-bold">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex items-center gap-1">
+                    <input
+                      type="text"
+                      value={couponInput}
+                      onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                      placeholder="Promo code"
+                      className="h-8 w-28 px-2.5 rounded-lg border border-slate-200 text-xs font-bold uppercase focus:border-[#6730e3] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={applyingCoupon}
+                      onClick={() => void handleApplyCoupon()}
+                      className="h-8 px-2.5 rounded-lg bg-slate-900 hover:bg-[#6730e3] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                    >
+                      {applyingCoupon ? "..." : "Apply"}
+                    </button>
+                  </div>
+                  <div className="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-bold">
                   {(["monthly", "yearly"] as const).map((c) => (
                     <button
                       key={c}
@@ -336,6 +493,7 @@ export function VerticalDirectRegisterView({
                       {c}
                     </button>
                   ))}
+                  </div>
                 </div>
               </div>
 
@@ -356,9 +514,24 @@ export function VerticalDirectRegisterView({
                   const isYearlyPlan =
                     plan.durationDays === 365 ||
                     (billingCycle === "yearly" && plan.priceYearly > 0);
-                  const price = isYearlyPlan
+                  const rawPrice = isYearlyPlan
                     ? plan.priceYearly || plan.priceMonthly
                     : plan.priceMonthly;
+                  const couponAllowed =
+                    Boolean(appliedCoupon) &&
+                    (!appliedCoupon?.targetPlanIds ||
+                      appliedCoupon.targetPlanIds === "ALL" ||
+                      appliedCoupon.targetPlanIds
+                        .split(",")
+                        .map((s) => s.trim())
+                        .includes(plan.id));
+                  const planDiscount =
+                    appliedCoupon && couponAllowed && rawPrice > 0
+                      ? appliedCoupon.discountType === "PERCENT"
+                        ? Math.round((rawPrice * appliedCoupon.discountValue) / 100)
+                        : Math.min(rawPrice, appliedCoupon.discountValue)
+                      : 0;
+                  const price = Math.max(0, rawPrice - planDiscount);
                   const unitLabel = !isPaid
                     ? "1 mo free"
                     : isYearlyPlan
@@ -383,11 +556,29 @@ export function VerticalDirectRegisterView({
                         <span className="font-extrabold text-sm text-slate-900">{plan.name}</span>
                         <span className="font-extrabold text-sm text-[#6730e3]">
                           ₹{price}
+                          {planDiscount > 0 && (
+                            <span className="text-[11px] font-bold text-slate-400 line-through ml-1">
+                              ₹{rawPrice}
+                            </span>
+                          )}
                           <span className="text-[10px] font-semibold text-slate-500">
                             /{unitLabel}
                           </span>
                         </span>
                       </div>
+                      {appliedCoupon && rawPrice > 0 && (
+                        <div className="mt-1">
+                          {couponAllowed ? (
+                            <span className="inline-block px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[10px] font-bold">
+                              ✓ {appliedCoupon.code} works here (-₹{planDiscount})
+                            </span>
+                          ) : (
+                            <span className="inline-block px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 text-[10px] font-semibold">
+                              {appliedCoupon.code} does not apply here
+                            </span>
+                          )}
+                        </div>
+                      )}
                       <ul className="mt-2 space-y-1 text-[11px] text-slate-600">
                         {plan.features.slice(0, 3).map((f) => (
                           <li key={f} className="flex items-center gap-1.5">
@@ -409,7 +600,13 @@ export function VerticalDirectRegisterView({
             >
               {submitting ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin" /> Creating Workspace...
+                  <Loader2 className="w-4 h-4 animate-spin" />{" "}
+                  {selectedPrice > 0 ? "Processing Payment..." : "Creating Workspace..."}
+                </>
+              ) : selectedPrice > 0 ? (
+                <>
+                  Pay ₹{selectedPrice.toLocaleString("en-IN")} &amp; Launch {config.title}{" "}
+                  <ArrowRight className="w-4 h-4" />
                 </>
               ) : (
                 <>

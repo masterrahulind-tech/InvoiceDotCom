@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { GoogleAuthButton, AuthDivider } from "@/features/auth/components/AuthShell";
 import { INDIAN_STATES, parseGstinDetails } from "@/lib/india-states";
+import { loadRazorpayScript } from "@/lib/razorpay-client";
 
 export interface PublicPlanOption {
   id: string;
@@ -72,9 +73,17 @@ export function RestroDirectRegisterView({ plans, loggedInUser }: Props) {
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
 
-  // Plan selection
+  // Plan selection & coupon
   const [billingCycle, setBillingCycle] = useState<"monthly" | "yearly">("monthly");
   const [selectedPlanId, setSelectedPlanId] = useState<string>(plans[0]?.id || "free");
+  const [couponInput, setCouponInput] = useState("");
+  const [applyingCoupon, setApplyingCoupon] = useState(false);
+  const [appliedCoupon, setAppliedCoupon] = useState<{
+    code: string;
+    discountType: "PERCENT" | "FLAT";
+    discountValue: number;
+    targetPlanIds?: string;
+  } | null>(null);
 
   const handleGstinChange = (raw: string) => {
     const upper = raw.toUpperCase();
@@ -85,54 +94,185 @@ export function RestroDirectRegisterView({ plans, loggedInUser }: Props) {
     }
   };
 
+  const selectedPlan = plans.find((p) => p.id === selectedPlanId) || plans[0];
+  const selectedIsYearly =
+    selectedPlan &&
+    (selectedPlan.durationDays === 365 ||
+      (billingCycle === "yearly" && selectedPlan.priceYearly > 0));
+  const selectedRawPrice = selectedPlan
+    ? selectedIsYearly
+      ? selectedPlan.priceYearly || selectedPlan.priceMonthly
+      : selectedPlan.priceMonthly
+    : 0;
+  const selectedCouponAllowed =
+    Boolean(appliedCoupon) &&
+    selectedPlan &&
+    (!appliedCoupon?.targetPlanIds ||
+      appliedCoupon.targetPlanIds === "ALL" ||
+      appliedCoupon.targetPlanIds.split(",").map((s) => s.trim()).includes(selectedPlan.id));
+  const selectedDiscount =
+    appliedCoupon && selectedCouponAllowed && selectedRawPrice > 0
+      ? appliedCoupon.discountType === "PERCENT"
+        ? Math.round((selectedRawPrice * appliedCoupon.discountValue) / 100)
+        : Math.min(selectedRawPrice, appliedCoupon.discountValue)
+      : 0;
+  const selectedPrice = Math.max(0, selectedRawPrice - selectedDiscount);
+
+  const handleApplyCoupon = async () => {
+    if (!couponInput.trim()) return;
+    setApplyingCoupon(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/plans/coupon", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: couponInput.trim(), vertical: "restaurant" }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setAppliedCoupon(null);
+        setError(data.error || "Invalid coupon code");
+        return;
+      }
+      setAppliedCoupon(data.coupon);
+    } finally {
+      setApplyingCoupon(false);
+    }
+  };
+
+  const completeRegistration = async (paymentProof?: {
+    razorpay_order_id: string;
+    razorpay_payment_id: string;
+    razorpay_signature: string;
+  }) => {
+    const res = await fetch("/api/restro-pos/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...(loggedInUser
+          ? {}
+          : {
+              fullName: fullName.trim(),
+              identifier: identifier.trim(),
+              password,
+            }),
+        restaurantName: restaurantName.trim(),
+        outletType,
+        gstStatus,
+        gstin: gstStatus !== "unregistered" ? gstin.trim() || null : null,
+        stateCode,
+        fssaiNumber: fssaiNumber.trim() || null,
+        upiId: upiId.trim() || null,
+        phone: phone.trim() || null,
+        address: address.trim() || null,
+        planId: selectedPlanId,
+        billingCycle,
+        couponCode: selectedCouponAllowed ? appliedCoupon?.code : undefined,
+        ...(paymentProof || {}),
+      }),
+    });
+
+    const data = await res.json();
+    if (!res.ok) {
+      setError(data.error || "Registration failed. Please verify your details.");
+      if (res.status === 409 || data.alreadyRegistered) {
+        const target = `/login?identifier=${encodeURIComponent(identifier.trim())}&notice=already_registered`;
+        window.setTimeout(() => {
+          router.replace(target);
+        }, 900);
+      }
+      setSubmitting(false);
+      return;
+    }
+
+    router.push(data.redirectTo || "/dashboard");
+    router.refresh();
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setSubmitting(true);
 
     try {
-      const res = await fetch("/api/restro-pos/register", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...(loggedInUser
-            ? {}
-            : {
-                fullName: fullName.trim(),
-                identifier: identifier.trim(),
-                password,
-              }),
-          restaurantName: restaurantName.trim(),
-          outletType,
-          gstStatus,
-          gstin: gstStatus !== "unregistered" ? gstin.trim() || null : null,
-          stateCode,
-          fssaiNumber: fssaiNumber.trim() || null,
-          upiId: upiId.trim() || null,
-          phone: phone.trim() || null,
-          address: address.trim() || null,
-          planId: selectedPlanId,
-          billingCycle,
-        }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "Registration failed. Please verify your details.");
-        if (res.status === 409 || data.alreadyRegistered) {
-          const target = `/login?identifier=${encodeURIComponent(identifier.trim())}&notice=already_registered`;
-          window.setTimeout(() => {
-            router.replace(target);
-          }, 900);
-        }
+      if (selectedPrice <= 0) {
+        await completeRegistration();
         return;
       }
 
-      router.push(data.redirectTo || "/dashboard");
-      router.refresh();
+      const orderRes = await fetch("/api/payments/razorpay/register-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          planId: selectedPlanId,
+          billingCycle,
+          identifier: loggedInUser ? loggedInUser.identifier : identifier.trim(),
+          businessName: restaurantName.trim(),
+          vertical: "restaurant",
+          fullName: loggedInUser ? loggedInUser.name : fullName.trim(),
+          phone: phone.trim(),
+          couponCode: selectedCouponAllowed ? appliedCoupon?.code : undefined,
+        }),
+      });
+      const orderData = await orderRes.json().catch(() => ({}));
+      if (!orderRes.ok) {
+        setError(orderData.error || "Could not initiate payment.");
+        if (orderRes.status === 409 || orderData.alreadyRegistered) {
+          const target = `/login?identifier=${encodeURIComponent(identifier.trim())}&notice=already_registered`;
+          window.setTimeout(() => router.replace(target), 900);
+        }
+        setSubmitting(false);
+        return;
+      }
+
+      if (orderData.freeActivation) {
+        await completeRegistration();
+        return;
+      }
+
+      const loaded = await loadRazorpayScript();
+      if (!loaded || !window.Razorpay) {
+        setError("Could not load Razorpay Checkout. Please check your internet connection.");
+        setSubmitting(false);
+        return;
+      }
+
+      const rzp = new window.Razorpay({
+        key: orderData.keyId,
+        amount: orderData.amount,
+        currency: orderData.currency || "INR",
+        name: "InvoiceDotCom (IDC)",
+        description: `${orderData.planName} — ${restaurantName.trim()}`,
+        order_id: orderData.orderId,
+        prefill: orderData.prefill || {},
+        theme: { color: "#4f28c9" },
+        modal: {
+          ondismiss: () => {
+            setSubmitting(false);
+          },
+        },
+        handler: async (response: {
+          razorpay_order_id: string;
+          razorpay_payment_id: string;
+          razorpay_signature: string;
+        }) => {
+          try {
+            await completeRegistration(response);
+          } catch {
+            setError("Payment succeeded but registration failed. Contact support.");
+            setSubmitting(false);
+          }
+        },
+      });
+
+      rzp.on("payment.failed", (resp) => {
+        setError(resp?.error?.description || "Payment failed. Please try again.");
+        setSubmitting(false);
+      });
+
+      rzp.open();
     } catch {
       setError("Network error. Please try again.");
-    } finally {
       setSubmitting(false);
     }
   };
@@ -448,7 +588,25 @@ export function RestroDirectRegisterView({ plans, loggedInUser }: Props) {
                   <div className="text-xs font-extrabold uppercase tracking-wider text-[#4f28c9]">
                     {loggedInUser ? "2. Choose Subscription Plan" : "3. Choose Subscription Plan"}
                   </div>
-                  <div className="inline-flex p-0.5 rounded-xl bg-[#f3f0e9] border border-[#e6e0d4] text-[11px] font-bold">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex items-center gap-1">
+                      <input
+                        type="text"
+                        value={couponInput}
+                        onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                        placeholder="Promo code"
+                        className="h-8 w-28 px-2.5 rounded-lg border border-[#dfd9cb] text-[11px] font-bold uppercase focus:border-[#4f28c9] focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        disabled={applyingCoupon}
+                        onClick={() => void handleApplyCoupon()}
+                        className="h-8 px-2.5 rounded-lg bg-[#100f23] text-[#f3d893] text-[11px] font-bold cursor-pointer disabled:opacity-60"
+                      >
+                        {applyingCoupon ? "..." : "Apply"}
+                      </button>
+                    </div>
+                    <div className="inline-flex p-0.5 rounded-xl bg-[#f3f0e9] border border-[#e6e0d4] text-[11px] font-bold">
                     <button
                       type="button"
                       onClick={() => setBillingCycle("monthly")}
@@ -467,6 +625,7 @@ export function RestroDirectRegisterView({ plans, loggedInUser }: Props) {
                     >
                       Yearly
                     </button>
+                    </div>
                   </div>
                 </div>
 
@@ -487,9 +646,24 @@ export function RestroDirectRegisterView({ plans, loggedInUser }: Props) {
                     const isYearlyPlan =
                       plan.durationDays === 365 ||
                       (billingCycle === "yearly" && plan.priceYearly > 0);
-                    const price = isYearlyPlan
+                    const rawPrice = isYearlyPlan
                       ? plan.priceYearly || plan.priceMonthly
                       : plan.priceMonthly;
+                    const couponAllowed =
+                      Boolean(appliedCoupon) &&
+                      (!appliedCoupon?.targetPlanIds ||
+                        appliedCoupon.targetPlanIds === "ALL" ||
+                        appliedCoupon.targetPlanIds
+                          .split(",")
+                          .map((s) => s.trim())
+                          .includes(plan.id));
+                    const planDiscount =
+                      appliedCoupon && couponAllowed && rawPrice > 0
+                        ? appliedCoupon.discountType === "PERCENT"
+                          ? Math.round((rawPrice * appliedCoupon.discountValue) / 100)
+                          : Math.min(rawPrice, appliedCoupon.discountValue)
+                        : 0;
+                    const price = Math.max(0, rawPrice - planDiscount);
                     const durationBadge = !isPaid
                       ? "1 Month Free"
                       : isYearlyPlan
@@ -531,7 +705,7 @@ export function RestroDirectRegisterView({ plans, loggedInUser }: Props) {
                               {plan.name}
                             </span>
                             <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap shrink-0 ${
                                 !isPaid
                                   ? "bg-emerald-100 text-emerald-800"
                                   : selected
@@ -544,6 +718,11 @@ export function RestroDirectRegisterView({ plans, loggedInUser }: Props) {
                           </div>
                           <div className="font-heading text-2xl font-extrabold mt-1.5">
                             ₹{price.toLocaleString("en-IN")}
+                            {planDiscount > 0 && (
+                              <span className="text-xs font-bold line-through opacity-60 ml-1.5">
+                                ₹{rawPrice.toLocaleString("en-IN")}
+                              </span>
+                            )}
                             <span
                               className={`text-xs font-semibold ml-1 ${
                                 selected && isPaid ? "text-indigo-200" : "text-[#7a7468]"
@@ -552,6 +731,25 @@ export function RestroDirectRegisterView({ plans, loggedInUser }: Props) {
                               /{unitLabel}
                             </span>
                           </div>
+                          {appliedCoupon && rawPrice > 0 && (
+                            <div className="mt-1">
+                              {couponAllowed ? (
+                                <span
+                                  className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                                    selected && isPaid
+                                      ? "bg-emerald-400/20 text-emerald-200"
+                                      : "bg-emerald-50 text-emerald-700"
+                                  }`}
+                                >
+                                  ✓ {appliedCoupon.code} works here (-₹{planDiscount})
+                                </span>
+                              ) : (
+                                <span className="inline-block px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 text-[10px] font-semibold">
+                                  {appliedCoupon.code} does not apply here
+                                </span>
+                              )}
+                            </div>
+                          )}
                         </div>
 
                         <ul
@@ -589,7 +787,13 @@ export function RestroDirectRegisterView({ plans, loggedInUser }: Props) {
               >
                 {submitting ? (
                   <>
-                    <Loader2 className="w-4 h-4 animate-spin" /> Creating Restaurant POS...
+                    <Loader2 className="w-4 h-4 animate-spin" />{" "}
+                    {selectedPrice > 0 ? "Processing Payment..." : "Creating Restaurant POS..."}
+                  </>
+                ) : selectedPrice > 0 ? (
+                  <>
+                    Pay ₹{selectedPrice.toLocaleString("en-IN")} &amp; Launch Restaurant POS{" "}
+                    <ArrowRight className="w-4 h-4" />
                   </>
                 ) : (
                   <>
