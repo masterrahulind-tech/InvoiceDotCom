@@ -2105,7 +2105,7 @@ function PosContent() {
                 </div>
                 <div className="flex items-center justify-between gap-2 text-[#7a7468]">
                   <span>Coupon Code</span>
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1 relative">
                     <input
                       type="text"
                       placeholder="e.g. ZAYKA10"
@@ -2116,8 +2116,23 @@ function PosContent() {
                           couponCode: e.target.value.toUpperCase(),
                         }))
                       }
-                      className="w-24 h-7 px-2 rounded-lg border border-[#dfd9cb] bg-white text-right text-xs font-mono font-bold uppercase"
+                      className="w-28 h-7 pl-2 pr-6 rounded-lg border border-[#dfd9cb] bg-white text-right text-xs font-mono font-bold uppercase"
                     />
+                    {activeTab.couponCode && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          patchTab(activeTab.tabId, (p) => ({
+                            ...p,
+                            couponCode: "",
+                          }))
+                        }
+                        title="Remove coupon"
+                        className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-rose-600 text-xs font-extrabold cursor-pointer"
+                      >
+                        ×
+                      </button>
+                    )}
                   </div>
                 </div>
                 {coupons.length > 0 && (

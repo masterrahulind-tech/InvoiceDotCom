@@ -337,14 +337,33 @@ export function SubscriptionUpgradeModal({
               <Tag className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
               <input
                 value={couponInput}
-                onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                onChange={(e) => {
+                  const val = e.target.value.toUpperCase();
+                  setCouponInput(val);
+                  if (appliedCoupon && val.trim() !== appliedCoupon.code) {
+                    setAppliedCoupon(null);
+                  }
+                }}
                 placeholder="Promo code"
-                className="h-8.5 w-32 pl-8 pr-2 rounded-lg border border-slate-200 text-xs font-bold uppercase focus:outline-none focus:border-[#6730e3]"
+                className="h-8.5 w-32 pl-8 pr-6 rounded-lg border border-slate-200 text-xs font-bold uppercase focus:outline-none focus:border-[#6730e3]"
               />
+              {(couponInput || appliedCoupon) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCouponInput("");
+                    setAppliedCoupon(null);
+                  }}
+                  title="Remove coupon"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-rose-600 text-xs font-extrabold cursor-pointer"
+                >
+                  ×
+                </button>
+              )}
             </div>
             <button
               type="button"
-              disabled={applyingCoupon}
+              disabled={applyingCoupon || !couponInput.trim()}
               onClick={() => void handleApplyCoupon()}
               className="h-8.5 px-3 rounded-lg bg-slate-900 hover:bg-[#6730e3] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
             >

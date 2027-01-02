@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { planMatchesCategory } from "@/lib/entitlements";
+import { cachedFetch } from "@/lib/redis";
 import {
   RestroDirectRegisterView,
   type PublicPlanOption,
@@ -16,13 +17,30 @@ export const metadata: Metadata = {
 };
 
 export default async function RestroDirectRegisterPage() {
-  const [user, dbPlans] = await Promise.all([
-    getCurrentUser(),
-    prisma.subscriptionPlan.findMany({
-      where: { active: true },
-      orderBy: { priceMonthly: "asc" },
-    }),
-  ]);
+  let user: Awaited<ReturnType<typeof getCurrentUser>> = null;
+  let dbPlans: Array<{
+    id: string;
+    name: string;
+    priceMonthly: number;
+    priceYearly: number;
+    durationDays: number;
+    businessCategory: string;
+    features: string;
+  }> = [];
+
+  try {
+    [user, dbPlans] = await Promise.all([
+      getCurrentUser(),
+      cachedFetch("plans:active:v1", 300, () =>
+        prisma.subscriptionPlan.findMany({
+          where: { active: true },
+          orderBy: { priceMonthly: "asc" },
+        })
+      ),
+    ]);
+  } catch (err) {
+    console.error("RestroDirectRegisterPage DB/cache error:", err);
+  }
 
   const matchedPlans = dbPlans.filter((p) => planMatchesCategory(p.businessCategory, "restaurant"));
 

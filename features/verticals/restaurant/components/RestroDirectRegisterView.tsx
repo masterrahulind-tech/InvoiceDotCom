@@ -590,16 +590,37 @@ export function RestroDirectRegisterView({ plans, loggedInUser }: Props) {
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <div className="flex items-center gap-1">
-                      <input
-                        type="text"
-                        value={couponInput}
-                        onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
-                        placeholder="Promo code"
-                        className="h-8 w-28 px-2.5 rounded-lg border border-[#dfd9cb] text-[11px] font-bold uppercase focus:border-[#4f28c9] focus:outline-none"
-                      />
+                      <div className="relative">
+                        <input
+                          type="text"
+                          value={couponInput}
+                          onChange={(e) => {
+                            const val = e.target.value.toUpperCase();
+                            setCouponInput(val);
+                            if (appliedCoupon && val.trim() !== appliedCoupon.code) {
+                              setAppliedCoupon(null);
+                            }
+                          }}
+                          placeholder="Promo code"
+                          className="h-8 w-28 px-2.5 pr-6 rounded-lg border border-[#dfd9cb] text-[11px] font-bold uppercase focus:border-[#4f28c9] focus:outline-none"
+                        />
+                        {(couponInput || appliedCoupon) && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCouponInput("");
+                              setAppliedCoupon(null);
+                            }}
+                            title="Remove coupon"
+                            className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-rose-600 text-xs font-extrabold cursor-pointer"
+                          >
+                            ×
+                          </button>
+                        )}
+                      </div>
                       <button
                         type="button"
-                        disabled={applyingCoupon}
+                        disabled={applyingCoupon || !couponInput.trim()}
                         onClick={() => void handleApplyCoupon()}
                         className="h-8 px-2.5 rounded-lg bg-[#100f23] text-[#f3d893] text-[11px] font-bold cursor-pointer disabled:opacity-60"
                       >
