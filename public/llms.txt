@@ -15,7 +15,13 @@
 - [Home & Feature Overview](https://idc.saveragraphics.com/): Full overview of IDC billing, pricing, FAQ, and workflows.
 - [About Us](https://idc.saveragraphics.com/about): Company mission, pillars, who IDC serves, and official Savera Graphics details.
 - [Resources & GST Guides](https://idc.saveragraphics.com/resources): Practical guides on GST e-invoicing, faster collections, and inventory management.
-- [Get Started Free](https://idc.saveragraphics.com/signup): Create a free IDC / InvoiceDotCom business workspace.
+- [Restaurant POS & KDS Setup](https://idc.saveragraphics.com/restro-pos/register): Direct registration for restaurants, cafes, QSRs, and cloud kitchens.
+- [Real Estate & Property OS Setup](https://idc.saveragraphics.com/register/realestate): Direct registration for property listings, rent/booking GST invoicing, and commissions.
+- [Retail & Supermarket POS Setup](https://idc.saveragraphics.com/register/retail): Direct registration for barcode billing and stock alerts.
+- [Pharmacy & Medical Store Setup](https://idc.saveragraphics.com/register/pharmacy): Direct registration for medical billing and reorder alerts.
+- [Wholesale & Distribution Setup](https://idc.saveragraphics.com/register/wholesale): Direct registration for B2B GST invoices, e-way bills, and party passbooks.
+- [Services & Agencies Setup](https://idc.saveragraphics.com/register/services): Direct registration for SAC service invoices and client ledgers.
+- [Get Started Free](https://idc.saveragraphics.com/signup): Create a 1-month free IDC / InvoiceDotCom business workspace or upgrade via Razorpay.
 - [Merchant Login](https://idc.saveragraphics.com/login): Sign in with Google, email, or phone.
 
 ## Legal & Trust Policies
@@ -34,6 +40,9 @@
 - A4, A5, and 2-inch / 3-inch thermal POS printing and hardware integrations
 - GSTR-1 JSON report export, HSN summary, expense tracking, input GST tracking, and bill-wise profit insights
 - Multi-branch support, team role-based access, and cloud data sync
+- Restaurant Split-Screen POS, parallel takeaway/delivery, multi-round KOT, Kitchen Display (KDS), and NFC/QR Google Review Funnel
+- Real Estate Property OS with unit listings, rent/booking GST invoices, and broker commission tracking
+- Instant Razorpay subscription checkout with business-category plans and promo coupon discounts
 
 ## Published Guides
 - [Understanding GST E-Invoicing for Small Businesses](https://idc.saveragraphics.com/resources/gst-e-invoicing-small-businesses)

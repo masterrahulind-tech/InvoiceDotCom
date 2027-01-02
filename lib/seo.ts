@@ -23,7 +23,7 @@ export const SITE_ALTERNATE_NAMES = [
 ];
 
 export const SITE_DESCRIPTION =
-  "InvoiceDotCom (IDC) — also known as invoicedot or invoicedotcom — is an all-in-one GST billing, invoicing, inventory management, digital party ledger (CRM), and GSTR-1 reporting suite built for Indian businesses.";
+  "InvoiceDotCom (IDC) — also known as invoicedot or invoicedotcom — is an all-in-one GST billing, Restaurant POS & KDS, Real Estate OS, inventory management, digital party ledger (CRM), and GSTR-1 reporting suite built for Indian businesses of all sizes.";
 
 export const SITE_KEYWORDS = [
   "IDC",
@@ -48,7 +48,14 @@ export const SITE_KEYWORDS = [
   "UPI QR invoice",
   "small business accounting India",
   "billing app for SMEs",
+  "restaurant POS software India",
+  "KOT KDS restaurant billing",
+  "real estate billing software",
+  "pharmacy billing software India",
+  "wholesale B2B GST billing",
+  "retail barcode POS software",
   "saveragraphics",
+  "sindhura group",
 ];
 
 export const SITE_CONTACT = {

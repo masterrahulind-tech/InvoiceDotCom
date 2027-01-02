@@ -103,10 +103,13 @@ const LANDING_JSON_LD = {
         "@type": "Offer",
         price: "0",
         priceCurrency: "INR",
-        description: "Free Forever starter plan for freelancers, growing shops, and enterprises",
+        description:
+          "1-Month Free starter plan, plus Monthly, 6-Month, and Yearly plans for businesses of all sizes",
       },
       featureList: [
         "GST-compliant invoice generation (CGST, SGST, IGST, cess, HSN/SAC)",
+        "Restaurant Split-Screen POS, Multi-Round KOT, Kitchen Display (KDS) & Loyalty",
+        "Real Estate Property OS, unit listings & broker commission tracking",
         "E-invoice and E-way bill creation",
         "Real-time inventory tracking with barcode generator and scanner",
         "IDC digital party ledger (GAVE/GOT udhaar passbook) and CRM",
@@ -143,6 +146,22 @@ const LANDING_JSON_LD = {
           acceptedAnswer: {
             "@type": "Answer",
             text: "Absolutely! InvoiceDotCom supports classic A4 and A5 PDF formats as well as standard 2-inch and 3-inch POS thermal printers for fast retail checkout counters.",
+          },
+        },
+        {
+          "@type": "Question",
+          name: "Does InvoiceDotCom include a Restaurant POS and Kitchen Display (KDS)?",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "Yes! IDC Restaurant OS includes split-screen table POS, parallel takeaway/delivery billing, multi-round KOT, live Kitchen Display System (KDS), loyalty points, and an NFC/QR Google Review funnel.",
+          },
+        },
+        {
+          "@type": "Question",
+          name: "Which business categories does InvoiceDotCom (IDC) support?",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "IDC supports businesses of all sizes across 10+ verticals: Restaurants & Cloud Kitchens, Real Estate & Property OS, Retail & Supermarkets, Pharmacy & Medical Stores, Wholesale & Distribution, Services & Agencies, Healthcare Clinics, Logistics, and Education.",
           },
         },
       ],

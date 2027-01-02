@@ -28,6 +28,8 @@ const PUBLIC_ALLOW = [
   "/about",
   "/resources",
   "/resources/",
+  "/restro-pos/register",
+  "/register/",
   "/privacy-policy",
   "/terms",
   "/security",

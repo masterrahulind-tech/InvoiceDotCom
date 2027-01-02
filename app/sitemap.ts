@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { SITE_URL } from "@/lib/seo";
 import { RESOURCE_ARTICLES } from "@/lib/resources/articles";
+import { VERTICAL_REGISTER_MAP } from "@/lib/vertical-register-config";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const now = new Date();
@@ -48,6 +49,18 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "yearly",
       priority: 0.5,
     },
+    {
+      url: `${SITE_URL}/restro-pos/register`,
+      lastModified: now,
+      changeFrequency: "weekly",
+      priority: 0.95,
+    },
+    ...Object.values(VERTICAL_REGISTER_MAP).map((v) => ({
+      url: `${SITE_URL}/register/${v.slug}`,
+      lastModified: now,
+      changeFrequency: "weekly" as const,
+      priority: 0.9,
+    })),
     {
       url: `${SITE_URL}/signup`,
       lastModified: now,
