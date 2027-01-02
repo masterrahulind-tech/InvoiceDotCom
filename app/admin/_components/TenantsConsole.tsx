@@ -29,7 +29,7 @@ import {
   Activity,
 } from "lucide-react";
 import { useAdminToast } from "./AdminToast";
-import { PLATFORM_SERVICES, parseJsonKeyList } from "@/lib/entitlements";
+import { getServicesForVertical, parseJsonKeyList, planMatchesCategory } from "@/lib/entitlements";
 import {
   GlideTabs,
   ProgressButton,
@@ -59,6 +59,7 @@ export interface TenantItem {
     id: string;
     planId: string;
     planName: string;
+    priceMonthly?: number;
     status: string;
     currentPeriodEnd: string | null;
     cancelAtPeriodEnd: boolean;
@@ -74,6 +75,7 @@ export interface TenantItem {
     clients: number;
     items: number;
     branches: number;
+    members?: number;
   };
 }
 
@@ -82,6 +84,7 @@ export interface PlanOption {
   name: string;
   priceMonthly: number;
   active: boolean;
+  businessCategory?: string;
 }
 
 interface TenantsConsoleProps {
@@ -166,6 +169,7 @@ export function TenantsConsole({
     activeTenant?.vertical ?? "other"
   );
   const [drawerTab, setDrawerTab] = useState<"overview" | "services" | "telemetry">("overview");
+  const [showAllCategoryPlans, setShowAllCategoryPlans] = useState(false);
   const [telemetryLoading, setTelemetryLoading] = useState(false);
   const [telemetryLogs, setTelemetryLogs] = useState<
     Array<{
@@ -175,6 +179,16 @@ export function TenantsConsole({
       deviceName: string | null;
       location: string | null;
       amount: number | null;
+      metadata?: string | null;
+      createdAt: string;
+    }>
+  >([]);
+  const [subscriptionHistory, setSubscriptionHistory] = useState<
+    Array<{
+      id: string;
+      eventType: string;
+      amount: number | null;
+      metadata?: string | null;
       createdAt: string;
     }>
   >([]);
@@ -214,11 +228,13 @@ export function TenantsConsole({
     );
     setDraftVertical(tenant.vertical || "other");
     setTelemetryLoading(true);
+    setSubscriptionHistory([]);
     fetch(`/api/admin/tenants/${tenant.id}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (d) {
           setTelemetryLogs(d.telemetry || []);
+          setSubscriptionHistory(d.subscriptionHistory || []);
           setTenantPayments(d.payments || []);
         }
       })
@@ -747,9 +763,9 @@ export function TenantsConsole({
                 </th>
                 <th className="py-3.5 px-4">Business Details</th>
                 <th className="py-3.5 px-4">Owner</th>
-                <th className="py-3.5 px-4">Vertical & Usage</th>
+                <th className="py-3.5 px-4">Vertical &amp; Usage</th>
                 <th className="py-3.5 px-4">Status</th>
-                <th className="py-3.5 px-4">Plan</th>
+                <th className="py-3.5 px-4">Subscription Details</th>
                 <th className="py-3.5 px-5 text-right">Actions</th>
               </tr>
             </thead>
@@ -804,15 +820,20 @@ export function TenantsConsole({
                     <td className="py-4 px-4 whitespace-nowrap">
                       <div className="font-semibold text-slate-800">{tenant.owner.name}</div>
                       <div className="text-xs text-slate-500 mt-0.5">
-                        {tenant.owner.phone || tenant.owner.email || "—"}
+                        {tenant.owner.email || "No email"}
                       </div>
+                      {tenant.owner.phone && (
+                        <div className="text-[11px] text-slate-400 font-mono">
+                          {tenant.owner.phone}
+                        </div>
+                      )}
                     </td>
                     <td className="py-4 px-4 whitespace-nowrap">
                       <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200/70 capitalize">
                         {tenant.vertical.replace(/[-_]/g, " ")}
                       </span>
                       <div className="text-[11px] text-slate-500 mt-1 tabular-nums">
-                        {tenant.counts.invoices} inv · {tenant.counts.clients} parties
+                        {tenant.counts.invoices} inv · {tenant.counts.clients} parties · {tenant.counts.members ?? 1} users
                       </div>
                     </td>
                     <td className="py-4 px-4 whitespace-nowrap">
@@ -825,11 +846,38 @@ export function TenantsConsole({
                           <XCircle className="w-3.5 h-3.5" /> Pending
                         </span>
                       )}
+                      <div className="text-[10.5px] text-slate-400 mt-1">
+                        Joined {new Date(tenant.createdAt).toLocaleDateString("en-IN")}
+                      </div>
                     </td>
                     <td className="py-4 px-4 whitespace-nowrap">
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-violet-50 text-violet-700 border border-violet-200/70">
-                        {tenant.subscription?.planName || "Free Trial"}
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-violet-50 text-violet-700 border border-violet-200/70">
+                          {tenant.subscription?.planName || "Free Trial"}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
+                            tenant.subscription?.status === "active"
+                              ? "bg-emerald-50 text-emerald-700"
+                              : tenant.subscription?.status === "trialing"
+                              ? "bg-amber-50 text-amber-700"
+                              : tenant.subscription?.status === "past_due" ||
+                                tenant.subscription?.status === "cancelled"
+                              ? "bg-rose-50 text-rose-700"
+                              : "bg-slate-100 text-slate-600"
+                          }`}
+                        >
+                          {tenant.subscription?.status || "free"}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-1 tabular-nums">
+                        {tenant.subscription?.priceMonthly
+                          ? `₹${tenant.subscription.priceMonthly}/mo`
+                          : "₹0 (1-mo Free)"}
+                        {tenant.subscription?.currentPeriodEnd
+                          ? ` · Ends ${new Date(tenant.subscription.currentPeriodEnd).toLocaleDateString("en-IN")}`
+                          : ""}
+                      </div>
                     </td>
                     <td className="py-4 px-5 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-2">
@@ -851,6 +899,16 @@ export function TenantsConsole({
                               <ShieldCheck className="w-3.5 h-3.5" /> Verify
                             </>
                           )}
+                        </button>
+                        <button
+                          onClick={() => {
+                            openDrawer(tenant);
+                            setDrawerTab("services");
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition-all cursor-pointer"
+                          title="Manage Subscription & Per-User Services"
+                        >
+                          <CreditCard className="w-3.5 h-3.5" /> Plan
                         </button>
                         <button
                           onClick={() => openDrawer(tenant)}
@@ -1015,7 +1073,7 @@ export function TenantsConsole({
                     </select>
                   </div>
                   <div className="space-y-2">
-                    {PLATFORM_SERVICES.map((srv) => {
+                    {getServicesForVertical(draftVertical).map((srv) => {
                       const isAllow = draftCustomServices.includes(srv.key);
                       const isRestrict = draftRestrictedServices.includes(srv.key);
                       const mode = isRestrict ? "restrict" : isAllow ? "allow" : "default";
@@ -1295,13 +1353,51 @@ export function TenantsConsole({
 
               {/* Subscription Assignment Form */}
               <div className="p-4 rounded-2xl border border-indigo-200/70 bg-indigo-50/30 space-y-4">
-                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-indigo-800">
-                  <CreditCard className="w-4 h-4" /> Subscription Assignment
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-indigo-800">
+                    <CreditCard className="w-4 h-4" /> Subscription Assignment
+                  </div>
+                  <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={showAllCategoryPlans}
+                      onChange={(e) => setShowAllCategoryPlans(e.target.checked)}
+                      className="rounded border-slate-300 text-indigo-600"
+                    />
+                    Show all categories
+                  </label>
+                </div>
+
+                {/* Current Active Plan Summary */}
+                <div className="p-3 rounded-xl bg-white border border-indigo-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div>
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Current Active Plan
+                    </div>
+                    <div className="font-extrabold text-slate-900 mt-0.5 flex items-center gap-2">
+                      <span>{activeTenant.subscription?.planName || "Free Trial (1 Month)"}</span>
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-extrabold uppercase">
+                        {activeTenant.subscription?.status || "free"}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="font-bold text-indigo-700">
+                      {activeTenant.subscription?.priceMonthly
+                        ? `₹${activeTenant.subscription.priceMonthly}/mo`
+                        : "₹0/mo"}
+                    </div>
+                    <div className="text-[10.5px] text-slate-500">
+                      {activeTenant.subscription?.currentPeriodEnd
+                        ? `Ends ${new Date(activeTenant.subscription.currentPeriodEnd).toLocaleDateString("en-IN")}`
+                        : "No expiry set"}
+                    </div>
+                  </div>
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Assigned Plan
+                    Assigned Plan ({draftVertical.replace(/[-_]/g, " ")})
                   </label>
                   <select
                     value={draftPlanId}
@@ -1309,11 +1405,23 @@ export function TenantsConsole({
                     className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-900 focus:outline-none focus:border-indigo-500"
                   >
                     <option value="">Free Trial (No Subscription)</option>
-                    {plans.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} — ₹{p.priceMonthly}/mo {!p.active ? "(Archived)" : ""}
-                      </option>
-                    ))}
+                    {plans
+                      .filter(
+                        (p) =>
+                          showAllCategoryPlans ||
+                          p.id === draftPlanId ||
+                          planMatchesCategory(p.businessCategory, draftVertical)
+                      )
+                      .map((p) => {
+                        const isActive = activeTenant.subscription?.planId === p.id;
+                        return (
+                          <option key={p.id} value={p.id}>
+                            {p.name} — ₹{p.priceMonthly}/mo
+                            {isActive ? " (Current Active)" : ""}
+                            {!p.active ? " (Archived)" : ""}
+                          </option>
+                        );
+                      })}
                   </select>
                 </div>
 
@@ -1345,11 +1453,12 @@ export function TenantsConsole({
                       <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                         Renewal Window
                       </label>
-                      <div className="grid grid-cols-3 gap-2">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                         {[
-                          { label: "30 Days", days: 30 },
-                          { label: "90 Days", days: 90 },
-                          { label: "1 Year", days: 365 },
+                          { label: "30d (1 Mo)", days: 30 },
+                          { label: "90d (3 Mo)", days: 90 },
+                          { label: "180d (6 Mo)", days: 180 },
+                          { label: "365d (1 Yr)", days: 365 },
                         ].map((opt) => (
                           <button
                             key={opt.days}
@@ -1388,6 +1497,60 @@ export function TenantsConsole({
                   loadingLabel="Saving..."
                   className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#6730e3] to-[#2563eb] hover:opacity-95 text-white text-sm font-bold shadow-md shadow-indigo-500/25"
                 />
+              </div>
+
+              {/* Subscription History */}
+              <div className="p-4 rounded-2xl border border-slate-200 bg-white space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                    Subscription History
+                  </div>
+                  <span className="text-[11px] font-semibold text-slate-400">
+                    {subscriptionHistory.length} events
+                  </span>
+                </div>
+                {telemetryLoading ? (
+                  <div className="text-xs text-slate-400 py-3">Loading history...</div>
+                ) : subscriptionHistory.length === 0 ? (
+                  <div className="text-xs text-slate-400 py-3">
+                    No subscription changes or upgrade requests recorded yet.
+                  </div>
+                ) : (
+                  <div className="divide-y divide-slate-100">
+                    {subscriptionHistory.map((ev) => {
+                        let meta: Record<string, unknown> = {};
+                        try {
+                          meta = ev.metadata ? JSON.parse(ev.metadata) : {};
+                        } catch {
+                          meta = {};
+                        }
+                        const planLabel = String(meta.planName || "Plan Update");
+                        const actionLabel = String(meta.action || "subscription").replace(/_/g, " ");
+                        const couponLabel = meta.appliedCoupon ? ` · Coupon: ${String(meta.appliedCoupon)}` : "";
+                        return (
+                          <div key={ev.id} className="py-2.5 flex items-center justify-between gap-2 text-xs">
+                            <div>
+                              <div className="font-bold text-slate-900">
+                                {planLabel}{" "}
+                                <span className="text-[10.5px] font-semibold text-indigo-600 capitalize">
+                                  ({actionLabel})
+                                </span>
+                              </div>
+                              <div className="text-[11px] text-slate-500">
+                                {ev.amount != null ? `₹${ev.amount}` : "₹0"}
+                                {meta.billingCycle ? ` · ${String(meta.billingCycle)}` : ""}
+                                {meta.status ? ` · ${String(meta.status).toUpperCase()}` : ""}
+                                {couponLabel}
+                              </div>
+                            </div>
+                            <span className="text-[10.5px] text-slate-400 shrink-0">
+                              {new Date(ev.createdAt).toLocaleString("en-IN")}
+                            </span>
+                          </div>
+                        );
+                      })}
+                  </div>
+                )}
               </div>
               </>
               )}

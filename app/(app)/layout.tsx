@@ -96,6 +96,9 @@ export default function AppLayout({
   const [activeServices, setActiveServices] = useState<string[] | null>(null);
   const [planName, setPlanName] = useState<string>("");
   const [isSuspended, setIsSuspended] = useState(false);
+  const [isFreePlan, setIsFreePlan] = useState(false);
+  const [isTrialExpired, setIsTrialExpired] = useState(false);
+  const [trialDaysRemaining, setTrialDaysRemaining] = useState<number | null>(null);
   const [invoicesUsedMonth, setInvoicesUsedMonth] = useState(0);
   const [invoiceLimitMonthly, setInvoiceLimitMonthly] = useState(0);
   const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
@@ -146,6 +149,13 @@ export default function AppLayout({
             setActiveServices(sData.entitlements.activeServices || []);
             setPlanName(sData.entitlements.planName || "");
             setIsSuspended(Boolean(sData.entitlements.isSuspended));
+            setIsFreePlan(Boolean(sData.entitlements.isFreePlan));
+            setIsTrialExpired(Boolean(sData.entitlements.isTrialExpired));
+            setTrialDaysRemaining(
+              typeof sData.entitlements.trialDaysRemaining === "number"
+                ? sData.entitlements.trialDaysRemaining
+                : null
+            );
             setInvoicesUsedMonth(sData.entitlements.invoicesUsedThisMonth || 0);
             setInvoiceLimitMonthly(sData.entitlements.invoiceLimitMonthly || 0);
           }
@@ -246,6 +256,32 @@ export default function AppLayout({
               {activeBannerMeta.ctaLabel} →
             </Link>
           )}
+        </div>
+      )}
+
+      {/* ═══════ 1-Month Free Plan Countdown / Expiry Strip ═══════ */}
+      {isFreePlan && !isSuperAdmin && trialDaysRemaining !== null && (
+        <div
+          className={`print:hidden px-3 sm:px-6 py-1.5 text-xs font-bold flex flex-wrap items-center justify-center gap-2 text-center ${
+            isTrialExpired
+              ? "bg-rose-600 text-white"
+              : trialDaysRemaining <= 7
+              ? "bg-amber-500 text-slate-950"
+              : "bg-indigo-600 text-white"
+          }`}
+        >
+          <span>
+            {isTrialExpired
+              ? "Your 1-month Free Plan has expired. Upgrade your subscription to unlock your workspace."
+              : `Free Plan: ${trialDaysRemaining} day${trialDaysRemaining === 1 ? "" : "s"} remaining in your 1-month free access.`}
+          </span>
+          <button
+            type="button"
+            onClick={() => setUpgradeModalOpen(true)}
+            className="px-2.5 py-0.5 rounded-full bg-white/20 hover:bg-white/30 text-[11px] font-extrabold underline cursor-pointer"
+          >
+            Upgrade Now →
+          </button>
         </div>
       )}
 
@@ -550,7 +586,9 @@ export default function AppLayout({
                   {planName || "Free"} Plan · Module Locked
                 </span>
                 <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight mt-2.5">
-                  {isSuspended
+                  {isTrialExpired
+                    ? "Your 1-Month Free Plan has ended"
+                    : isSuspended
                     ? "Subscription paused"
                     : `Upgrade to unlock ${
                         navItems.find(
@@ -561,7 +599,9 @@ export default function AppLayout({
                       }`}
                 </h2>
                 <p className="text-xs sm:text-sm text-slate-500 mt-1.5 leading-relaxed">
-                  {isSuspended
+                  {isTrialExpired
+                    ? "Your 30-day Free Plan period is complete. Upgrade to a monthly or yearly plan to continue billing and managing your business."
+                    : isSuspended
                     ? "Your subscription is currently paused. Renew or upgrade to restore access."
                     : "Previewing layout. Upgrade your plan to unlock full access and higher limits."}
                 </p>
@@ -574,12 +614,14 @@ export default function AppLayout({
                     Upgrade Plan
                     <ArrowUpRight className="w-4 h-4" />
                   </button>
-                  <Link
-                    href="/dashboard"
-                    className="inline-flex items-center justify-center h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition"
-                  >
-                    Back to Dashboard
-                  </Link>
+                  {pathname !== "/dashboard" && (
+                    <Link
+                      href="/dashboard"
+                      className="inline-flex items-center justify-center h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition"
+                    >
+                      Back to Dashboard
+                    </Link>
+                  )}
                 </div>
               </div>
             </div>

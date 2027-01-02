@@ -9,8 +9,9 @@ const updatePlanSchema = z.object({
   priceYearly: z.number().finite().min(0).optional(),
   features: z.array(z.string().trim().min(1)).max(25).optional(),
   serviceKeys: z.array(z.string().trim().min(1)).max(30).optional(),
-  businessCategory: z.string().trim().min(1).max(40).optional(),
+  businessCategory: z.string().trim().min(1).max(300).optional(),
   subscriptionType: z.string().trim().min(1).max(40).optional(),
+  durationDays: z.number().int().min(1).max(3650).optional(),
   invoiceLimitMonthly: z.number().int().min(0).optional(),
   invoiceLimitYearly: z.number().int().min(0).optional(),
   maxUsers: z.number().int().min(0).optional(),
@@ -53,6 +54,7 @@ export async function PATCH(
       serviceKeys?: string;
       businessCategory?: string;
       subscriptionType?: string;
+      durationDays?: number;
       invoiceLimitMonthly?: number;
       invoiceLimitYearly?: number;
       maxUsers?: number;
@@ -67,6 +69,7 @@ export async function PATCH(
     if (parsed.data.serviceKeys !== undefined) data.serviceKeys = JSON.stringify(parsed.data.serviceKeys);
     if (parsed.data.businessCategory !== undefined) data.businessCategory = parsed.data.businessCategory;
     if (parsed.data.subscriptionType !== undefined) data.subscriptionType = parsed.data.subscriptionType;
+    if (parsed.data.durationDays !== undefined) data.durationDays = parsed.data.durationDays;
     if (parsed.data.invoiceLimitMonthly !== undefined) data.invoiceLimitMonthly = parsed.data.invoiceLimitMonthly;
     if (parsed.data.invoiceLimitYearly !== undefined) data.invoiceLimitYearly = parsed.data.invoiceLimitYearly;
     if (parsed.data.maxUsers !== undefined) data.maxUsers = parsed.data.maxUsers;

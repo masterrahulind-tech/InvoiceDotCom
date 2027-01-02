@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getActiveBusinessContext, getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { resolveTenantQuotas, resolveTenantServices } from "@/lib/entitlements";
+import { FREE_TRIAL_DAYS, resolveTenantQuotas, resolveTenantServices } from "@/lib/entitlements";
 
 export async function GET() {
   const session = await getSession();
@@ -24,13 +24,20 @@ export async function GET() {
   let planId: string | null = null;
   let invoicesUsedThisMonth = 0;
   let invoicesUsedThisYear = 0;
+  let isFreePlan = true;
+  let trialEndsAt: string | null = null;
+  let trialDaysRemaining: number | null = null;
 
   if (ctx?.activeProfileId) {
     const now = new Date();
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
     const yearStart = new Date(now.getFullYear(), 0, 1);
 
-    const [sub, monthCount, yearCount] = await Promise.all([
+    const [profile, sub, monthCount, yearCount] = await Promise.all([
+      prisma.businessProfile.findUnique({
+        where: { id: ctx.activeProfileId },
+        select: { createdAt: true },
+      }),
       prisma.tenantSubscription.findUnique({
         where: { businessProfileId: ctx.activeProfileId },
         include: { plan: true },
@@ -46,6 +53,20 @@ export async function GET() {
     invoicesUsedThisMonth = monthCount;
     invoicesUsedThisYear = yearCount;
 
+    isFreePlan = !sub || (sub.plan?.priceMonthly ?? 0) === 0;
+    const defaultFreeEnd = profile?.createdAt
+      ? new Date(profile.createdAt.getTime() + FREE_TRIAL_DAYS * 24 * 60 * 60 * 1000)
+      : null;
+    const effectiveEnd = isFreePlan
+      ? sub?.currentPeriodEnd || defaultFreeEnd
+      : sub?.currentPeriodEnd || null;
+
+    trialEndsAt = effectiveEnd ? effectiveEnd.toISOString() : null;
+    trialDaysRemaining =
+      isFreePlan && effectiveEnd
+        ? Math.max(0, Math.ceil((effectiveEnd.getTime() - now.getTime()) / (24 * 60 * 60 * 1000)))
+        : null;
+
     if (sub) {
       planId = sub.planId;
       planName = sub.plan?.name || "Custom Plan";
@@ -54,14 +75,25 @@ export async function GET() {
         customServices: sub.customServices,
         restrictedServices: sub.restrictedServices,
         subscriptionStatus: sub.status,
+        isFreePlan,
+        trialEndsAt: effectiveEnd,
+        now,
       });
       quotas = resolveTenantQuotas({
         planInvoiceLimitMonthly: sub.plan?.invoiceLimitMonthly,
         planInvoiceLimitYearly: sub.plan?.invoiceLimitYearly,
         planMaxUsers: sub.plan?.maxUsers,
+        planMaxUpiMethods: sub.plan?.maxUpiMethods,
         customInvoiceLimitMonthly: sub.customInvoiceLimitMonthly,
         customInvoiceLimitYearly: sub.customInvoiceLimitYearly,
         customMaxUsers: sub.customMaxUsers,
+        customMaxUpiMethods: sub.customMaxUpiMethods,
+      });
+    } else {
+      entitlements = resolveTenantServices({
+        isFreePlan: true,
+        trialEndsAt: effectiveEnd,
+        now,
       });
     }
   }
@@ -77,6 +109,9 @@ export async function GET() {
       ...quotas,
       planId,
       planName,
+      isFreePlan,
+      trialEndsAt,
+      trialDaysRemaining,
       invoicesUsedThisMonth,
       invoicesUsedThisYear,
     },

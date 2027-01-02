@@ -212,12 +212,10 @@ export async function POST(req: NextRequest) {
           },
           subscription: {
             create: {
-              // Free plan is active immediately; paid plan selection starts a 14-day trial for Super Admin billing approval
+              // Free plan is active for 30 days (1 month); paid plan selection starts pending Razorpay upgrade
               planId: selectedPlan.id,
               status: requestedPaidPlanName ? "trialing" : "active",
-              currentPeriodEnd: requestedPaidPlanName
-                ? new Date(Date.now() + 14 * 24 * 60 * 60 * 1000)
-                : null,
+              currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
             },
           },
           restaurantSettings: {

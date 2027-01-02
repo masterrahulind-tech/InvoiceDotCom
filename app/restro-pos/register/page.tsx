@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
+import { planMatchesCategory } from "@/lib/entitlements";
 import {
   RestroDirectRegisterView,
   type PublicPlanOption,
@@ -23,9 +24,11 @@ export default async function RestroDirectRegisterPage() {
     }),
   ]);
 
+  const matchedPlans = dbPlans.filter((p) => planMatchesCategory(p.businessCategory, "restaurant"));
+
   const plans: PublicPlanOption[] =
-    dbPlans.length > 0
-      ? dbPlans.map((p) => {
+    matchedPlans.length > 0
+      ? matchedPlans.map((p) => {
           let features: string[] = [];
           try {
             features = JSON.parse(p.features);
@@ -37,6 +40,7 @@ export default async function RestroDirectRegisterPage() {
             name: p.name,
             priceMonthly: p.priceMonthly,
             priceYearly: p.priceYearly,
+            durationDays: p.durationDays ?? 30,
             features: Array.isArray(features) ? features : [],
           };
         })

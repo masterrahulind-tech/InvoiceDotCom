@@ -15,14 +15,14 @@ export default async function AdminTenantsPage({
     prisma.businessProfile.findMany({
       include: {
         user: { select: { id: true, name: true, phone: true, email: true } },
-        subscription: { include: { plan: { select: { id: true, name: true } } } },
-        _count: { select: { invoices: true, clients: true, items: true, branches: true } },
+        subscription: { include: { plan: { select: { id: true, name: true, priceMonthly: true } } } },
+        _count: { select: { invoices: true, clients: true, items: true, branches: true, members: true } },
       },
       orderBy: { createdAt: "desc" },
     }),
     prisma.subscriptionPlan.findMany({
       orderBy: { priceMonthly: "asc" },
-      select: { id: true, name: true, priceMonthly: true, active: true },
+      select: { id: true, name: true, priceMonthly: true, active: true, businessCategory: true },
     }),
   ]);
 
@@ -48,6 +48,7 @@ export default async function AdminTenantsPage({
           id: t.subscription.id,
           planId: t.subscription.planId,
           planName: t.subscription.plan?.name ?? "Assigned Plan",
+          priceMonthly: t.subscription.plan?.priceMonthly ?? 0,
           status: t.subscription.status,
           currentPeriodEnd: t.subscription.currentPeriodEnd
             ? t.subscription.currentPeriodEnd.toISOString()
@@ -66,6 +67,7 @@ export default async function AdminTenantsPage({
       clients: t._count.clients,
       items: t._count.items,
       branches: t._count.branches,
+      members: t._count.members,
     },
   }));
 

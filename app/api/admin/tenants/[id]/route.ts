@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin } from "@/lib/admin-auth";
+import { recordTelemetry } from "@/lib/telemetry";
 
 const updateTenantSchema = z.object({
   isVerified: z.boolean().optional(),
@@ -47,10 +48,21 @@ export async function GET(
     return NextResponse.json({ error: "Tenant not found" }, { status: 404 });
   }
 
-  const [telemetry, payments] = await Promise.all([
+  const [telemetry, subscriptionHistory, payments] = await Promise.all([
     prisma.clientTelemetry.findMany({
       where: {
-        OR: [{ businessProfileId: id }, { userId: tenant.userId }],
+        OR: [
+          { businessProfileId: id },
+          { userId: tenant.userId, eventType: { not: "SUBSCRIPTION" } },
+        ],
+      },
+      orderBy: { createdAt: "desc" },
+      take: 25,
+    }),
+    prisma.clientTelemetry.findMany({
+      where: {
+        businessProfileId: id,
+        eventType: "SUBSCRIPTION",
       },
       orderBy: { createdAt: "desc" },
       take: 25,
@@ -69,7 +81,7 @@ export async function GET(
     }),
   ]);
 
-  return NextResponse.json({ tenant, telemetry, payments });
+  return NextResponse.json({ tenant, telemetry, subscriptionHistory, payments });
 }
 
 export async function PATCH(
@@ -199,9 +211,27 @@ export async function PATCH(
       include: {
         user: { select: { id: true, name: true, email: true, phone: true } },
         subscription: { include: { plan: true } },
-        _count: { select: { invoices: true, clients: true, items: true, branches: true } },
+        _count: { select: { invoices: true, clients: true, items: true, branches: true, members: true } },
       },
     });
+
+    if (parsed.data.subscription && updated) {
+      await recordTelemetry({
+        userId: updated.userId,
+        businessProfileId: updated.id,
+        eventType: "SUBSCRIPTION",
+        request,
+        amount: updated.subscription?.plan?.priceMonthly ?? 0,
+        metadata: {
+          action: "admin_assigned",
+          planId: updated.subscription?.planId ?? null,
+          planName: updated.subscription?.plan?.name ?? "Free Trial",
+          status: updated.subscription?.status ?? "free",
+          periodDays: parsed.data.subscription.periodDays ?? 30,
+          updatedBy: admin.name,
+        },
+      });
+    }
 
     return NextResponse.json({ tenant: updated });
   } catch (error) {

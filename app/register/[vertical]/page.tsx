@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
+import { planMatchesCategory } from "@/lib/entitlements";
 import { getVerticalRegisterConfig } from "@/lib/vertical-register-config";
 import {
   VerticalDirectRegisterView,
@@ -36,17 +37,18 @@ export default async function VerticalDirectRegisterPage(context: {
   const [user, dbPlans] = await Promise.all([
     getCurrentUser(),
     prisma.subscriptionPlan.findMany({
-      where: {
-        active: true,
-        businessCategory: { in: ["ALL", config.verticalId] },
-      },
+      where: { active: true },
       orderBy: { priceMonthly: "asc" },
     }),
   ]);
 
+  const matchedPlans = dbPlans.filter((p) =>
+    planMatchesCategory(p.businessCategory, config.verticalId)
+  );
+
   const plans: VerticalPlanOption[] =
-    dbPlans.length > 0
-      ? dbPlans.map((p) => {
+    matchedPlans.length > 0
+      ? matchedPlans.map((p) => {
           let features: string[] = [];
           try {
             features = JSON.parse(p.features);
@@ -58,6 +60,7 @@ export default async function VerticalDirectRegisterPage(context: {
             name: p.name,
             priceMonthly: p.priceMonthly,
             priceYearly: p.priceYearly,
+            durationDays: p.durationDays ?? 30,
             features: Array.isArray(features) ? features : [],
           };
         })

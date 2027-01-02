@@ -90,6 +90,7 @@ model SubscriptionPlan {
   serviceKeys         String               @default("[]")
   businessCategory    String               @default("ALL")
   subscriptionType    String               @default("CORE")
+  durationDays        Int                  @default(30)
   invoiceLimitMonthly Int                  @default(0)
   invoiceLimitYearly  Int                  @default(0)
   maxUsers            Int                  @default(1)
@@ -663,15 +664,17 @@ model CategoryChangeRequest {
 }
 
 model PromoCoupon {
-  id            String    @id @default(uuid())
-  code          String    @unique
-  discountType  String    @default("PERCENT") // PERCENT | FLAT
-  discountValue Float
-  maxUses       Int       @default(0) // 0 = unlimited
-  usedCount     Int       @default(0)
-  expiresAt     DateTime?
-  active        Boolean   @default(true)
-  createdAt     DateTime  @default(now())
+  id               String    @id @default(uuid())
+  code             String    @unique
+  discountType     String    @default("PERCENT") // PERCENT | FLAT
+  discountValue    Float
+  targetCategories String    @default("ALL") // "ALL" or comma-separated verticals
+  targetPlanIds    String    @default("ALL") // "ALL" or comma-separated plan IDs
+  maxUses          Int       @default(0) // 0 = unlimited
+  usedCount        Int       @default(0)
+  expiresAt        DateTime?
+  active           Boolean   @default(true)
+  createdAt        DateTime  @default(now())
 }
 
 model RealtimeLiveFeed {

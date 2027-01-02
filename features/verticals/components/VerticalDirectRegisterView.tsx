@@ -23,6 +23,7 @@ export interface VerticalPlanOption {
   name: string;
   priceMonthly: number;
   priceYearly: number;
+  durationDays?: number;
   features: string[];
 }
 
@@ -338,10 +339,35 @@ export function VerticalDirectRegisterView({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div
+                className={`grid gap-3 ${
+                  plans.length === 1
+                    ? "grid-cols-1"
+                    : plans.length === 3
+                    ? "grid-cols-1 sm:grid-cols-3"
+                    : plans.length >= 5
+                    ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"
+                    : "grid-cols-1 sm:grid-cols-2"
+                }`}
+              >
                 {plans.map((plan) => {
                   const selected = selectedPlanId === plan.id;
-                  const price = billingCycle === "yearly" ? plan.priceYearly : plan.priceMonthly;
+                  const isPaid = plan.priceMonthly > 0 || plan.priceYearly > 0;
+                  const isYearlyPlan =
+                    plan.durationDays === 365 ||
+                    (billingCycle === "yearly" && plan.priceYearly > 0);
+                  const price = isYearlyPlan
+                    ? plan.priceYearly || plan.priceMonthly
+                    : plan.priceMonthly;
+                  const unitLabel = !isPaid
+                    ? "1 mo free"
+                    : isYearlyPlan
+                    ? "yr"
+                    : plan.durationDays === 180
+                    ? "6 mo"
+                    : plan.durationDays === 90
+                    ? "3 mo"
+                    : "mo";
                   return (
                     <button
                       key={plan.id}
@@ -358,7 +384,7 @@ export function VerticalDirectRegisterView({
                         <span className="font-extrabold text-sm text-[#6730e3]">
                           ₹{price}
                           <span className="text-[10px] font-semibold text-slate-500">
-                            /{billingCycle === "yearly" ? "yr" : "mo"}
+                            /{unitLabel}
                           </span>
                         </span>
                       </div>

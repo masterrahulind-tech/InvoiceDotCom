@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getActiveBusinessContext } from "@/lib/auth";
 import { invoiceCreateSchema } from "@/lib/validators/invoice";
 import { computeInvoiceTotals } from "@/lib/invoice-tax";
-import { resolveTenantQuotas } from "@/lib/entitlements";
+import { FREE_TRIAL_DAYS, resolveTenantQuotas, resolveTenantServices } from "@/lib/entitlements";
 
 // GET — list all invoices with GST & Client details
 export async function GET(request: NextRequest) {
@@ -130,11 +130,59 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Enforce monthly/yearly invoice generation quota per plan or custom user override
-    const sub = await prisma.tenantSubscription.findUnique({
-      where: { businessProfileId },
-      include: { plan: true },
+    // Enforce plan entitlements, 1-month free plan expiry & monthly/yearly invoice limits
+    const [profileRow, sub] = await Promise.all([
+      prisma.businessProfile.findUnique({
+        where: { id: businessProfileId },
+        select: { createdAt: true },
+      }),
+      prisma.tenantSubscription.findUnique({
+        where: { businessProfileId },
+        include: { plan: true },
+      }),
+    ]);
+
+    const now = new Date();
+    const isFreePlan = !sub || (sub.plan?.priceMonthly ?? 0) === 0;
+    const defaultFreeEnd = profileRow?.createdAt
+      ? new Date(profileRow.createdAt.getTime() + FREE_TRIAL_DAYS * 24 * 60 * 60 * 1000)
+      : null;
+    const effectiveEnd = isFreePlan
+      ? sub?.currentPeriodEnd || defaultFreeEnd
+      : sub?.currentPeriodEnd || null;
+
+    const services = resolveTenantServices({
+      planServiceKeys: sub?.plan?.serviceKeys,
+      customServices: sub?.customServices,
+      restrictedServices: sub?.restrictedServices,
+      subscriptionStatus: sub?.status,
+      isFreePlan,
+      trialEndsAt: effectiveEnd,
+      now,
     });
+
+    if (services.isTrialExpired || services.isSuspended) {
+      return NextResponse.json(
+        {
+          error: services.isTrialExpired
+            ? "Your 1-month Free Plan has expired. Please upgrade your subscription to continue creating invoices."
+            : "Your subscription is paused. Please renew or upgrade to continue.",
+          code: "SUBSCRIPTION_EXPIRED",
+        },
+        { status: 403 }
+      );
+    }
+
+    if (!services.activeServices.includes("gst_invoicing")) {
+      return NextResponse.json(
+        {
+          error: "GST Invoicing is restricted on your current plan. Upgrade to unlock.",
+          code: "MODULE_RESTRICTED",
+        },
+        { status: 403 }
+      );
+    }
+
     if (sub) {
       const quotas = resolveTenantQuotas({
         planInvoiceLimitMonthly: sub.plan?.invoiceLimitMonthly,
@@ -144,7 +192,6 @@ export async function POST(request: NextRequest) {
         customInvoiceLimitYearly: sub.customInvoiceLimitYearly,
         customMaxUsers: sub.customMaxUsers,
       });
-      const now = new Date();
       if (quotas.invoiceLimitMonthly > 0) {
         const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
         const usedMonth = await prisma.invoice.count({

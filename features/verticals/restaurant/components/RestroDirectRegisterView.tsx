@@ -26,6 +26,7 @@ export interface PublicPlanOption {
   name: string;
   priceMonthly: number;
   priceYearly: number;
+  durationDays?: number;
   features: string[];
 }
 
@@ -469,12 +470,44 @@ export function RestroDirectRegisterView({ plans, loggedInUser }: Props) {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div
+                  className={`grid gap-3.5 ${
+                    plans.length === 1
+                      ? "grid-cols-1"
+                      : plans.length === 3
+                      ? "grid-cols-1 sm:grid-cols-3"
+                      : plans.length >= 5
+                      ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"
+                      : "grid-cols-1 sm:grid-cols-2"
+                  }`}
+                >
                   {plans.map((plan) => {
                     const selected = selectedPlanId === plan.id;
-                    const price =
-                      billingCycle === "yearly" ? plan.priceYearly : plan.priceMonthly;
-                    const isPaid = plan.priceMonthly > 0;
+                    const isPaid = plan.priceMonthly > 0 || plan.priceYearly > 0;
+                    const isYearlyPlan =
+                      plan.durationDays === 365 ||
+                      (billingCycle === "yearly" && plan.priceYearly > 0);
+                    const price = isYearlyPlan
+                      ? plan.priceYearly || plan.priceMonthly
+                      : plan.priceMonthly;
+                    const durationBadge = !isPaid
+                      ? "1 Month Free"
+                      : isYearlyPlan
+                      ? "1 Year"
+                      : plan.durationDays === 180
+                      ? "6 Months"
+                      : plan.durationDays === 90
+                      ? "3 Months"
+                      : "Monthly";
+                    const unitLabel = !isPaid
+                      ? "1 mo free"
+                      : isYearlyPlan
+                      ? "yr"
+                      : plan.durationDays === 180
+                      ? "6 mo"
+                      : plan.durationDays === 90
+                      ? "3 mo"
+                      : "mo";
                     return (
                       <button
                         type="button"
@@ -497,17 +530,17 @@ export function RestroDirectRegisterView({ plans, loggedInUser }: Props) {
                             >
                               {plan.name}
                             </span>
-                            {isPaid && (
-                              <span
-                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                  selected
-                                    ? "bg-[#c99b3b]/25 text-[#f3d893]"
-                                    : "bg-[#faf3e0] text-[#8a6510]"
-                                }`}
-                              >
-                                14-Day Trial
-                              </span>
-                            )}
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                !isPaid
+                                  ? "bg-emerald-100 text-emerald-800"
+                                  : selected
+                                  ? "bg-[#c99b3b]/25 text-[#f3d893]"
+                                  : "bg-[#faf3e0] text-[#8a6510]"
+                              }`}
+                            >
+                              {durationBadge}
+                            </span>
                           </div>
                           <div className="font-heading text-2xl font-extrabold mt-1.5">
                             ₹{price.toLocaleString("en-IN")}
@@ -516,7 +549,7 @@ export function RestroDirectRegisterView({ plans, loggedInUser }: Props) {
                                 selected && isPaid ? "text-indigo-200" : "text-[#7a7468]"
                               }`}
                             >
-                              /{billingCycle === "yearly" ? "yr" : "mo"}
+                              /{unitLabel}
                             </span>
                           </div>
                         </div>

@@ -19,7 +19,18 @@ import {
   Lock,
 } from "lucide-react";
 import { useAdminToast } from "./AdminToast";
-import { ALL_SERVICE_KEYS, BUSINESS_CATEGORIES, PLATFORM_SERVICES, SUBSCRIPTION_TYPES, parseJsonKeyList } from "@/lib/entitlements";
+import {
+  ALL_SERVICE_KEYS,
+  BUSINESS_CATEGORIES,
+  CATEGORY_DEFAULT_SERVICES,
+  CATEGORY_DEFAULT_SUB_TYPE,
+  PLAN_DURATION_OPTIONS,
+  PLATFORM_SERVICES,
+  SUBSCRIPTION_TYPES,
+  getServicesForCategories,
+  parseBusinessCategories,
+  parseJsonKeyList,
+} from "@/lib/entitlements";
 import {
   HoldToConfirmButton,
   LiquidHeart,
@@ -38,6 +49,7 @@ export interface PlanItem {
   serviceKeys: string[];
   businessCategory: string;
   subscriptionType: string;
+  durationDays?: number;
   invoiceLimitMonthly: number;
   invoiceLimitYearly: number;
   maxUsers: number;
@@ -100,6 +112,7 @@ export function PlansManager({
   const [serviceKeys, setServiceKeys] = useState<string[]>(ALL_SERVICE_KEYS);
   const [businessCategory, setBusinessCategory] = useState<string>("ALL");
   const [subscriptionType, setSubscriptionType] = useState<string>("CORE");
+  const [durationDays, setDurationDays] = useState<string>("30");
   const [invoiceLimitMonthly, setInvoiceLimitMonthly] = useState<string>("0");
   const [invoiceLimitYearly, setInvoiceLimitYearly] = useState<string>("0");
   const [maxUsers, setMaxUsers] = useState<string>("5");
@@ -123,6 +136,43 @@ export function PlansManager({
     );
   };
 
+  const selectedCategories = useMemo(
+    () => parseBusinessCategories(businessCategory),
+    [businessCategory]
+  );
+
+  const toggleCategory = (catId: string) => {
+    let nextCats: string[];
+    if (catId === "ALL") {
+      nextCats = ["ALL"];
+    } else {
+      const current = selectedCategories.filter((c) => c !== "ALL");
+      if (current.includes(catId)) {
+        nextCats = current.filter((c) => c !== catId);
+      } else {
+        nextCats = [...current, catId];
+      }
+      if (nextCats.length === 0) nextCats = ["ALL"];
+    }
+    const serialized = nextCats.join(",");
+    setBusinessCategory(serialized);
+
+    // Auto-merge default services for the selected categories
+    if (nextCats.includes("ALL")) {
+      setServiceKeys(ALL_SERVICE_KEYS);
+      setSubscriptionType("CORE");
+    } else {
+      const merged = new Set<string>();
+      for (const c of nextCats) {
+        for (const s of CATEGORY_DEFAULT_SERVICES[c] || ALL_SERVICE_KEYS) {
+          merged.add(s);
+        }
+      }
+      setServiceKeys(Array.from(merged));
+      setSubscriptionType(CATEGORY_DEFAULT_SUB_TYPE[nextCats[0]] || "CORE");
+    }
+  };
+
   const openCreateModal = () => {
     setEditingPlanId(null);
     setName("");
@@ -133,6 +183,7 @@ export function PlansManager({
     setServiceKeys(ALL_SERVICE_KEYS);
     setBusinessCategory("ALL");
     setSubscriptionType("CORE");
+    setDurationDays("30");
     setInvoiceLimitMonthly("0");
     setInvoiceLimitYearly("0");
     setMaxUsers("5");
@@ -151,6 +202,7 @@ export function PlansManager({
     setServiceKeys(plan.serviceKeys?.length ? [...plan.serviceKeys] : ALL_SERVICE_KEYS);
     setBusinessCategory(plan.businessCategory || "ALL");
     setSubscriptionType(plan.subscriptionType || "CORE");
+    setDurationDays(String(plan.durationDays ?? 30));
     setInvoiceLimitMonthly(String(plan.invoiceLimitMonthly ?? 0));
     setInvoiceLimitYearly(String(plan.invoiceLimitYearly ?? 0));
     setMaxUsers(String(plan.maxUsers ?? 1));
@@ -169,6 +221,7 @@ export function PlansManager({
     setServiceKeys(plan.serviceKeys?.length ? [...plan.serviceKeys] : ALL_SERVICE_KEYS);
     setBusinessCategory(plan.businessCategory || "ALL");
     setSubscriptionType(plan.subscriptionType || "CORE");
+    setDurationDays(String(plan.durationDays ?? 30));
     setInvoiceLimitMonthly(String(plan.invoiceLimitMonthly ?? 0));
     setInvoiceLimitYearly(String(plan.invoiceLimitYearly ?? 0));
     setMaxUsers(String(plan.maxUsers ?? 1));
@@ -240,11 +293,12 @@ export function PlansManager({
       const payload = {
         name: name.trim(),
         priceMonthly: monthlyNum,
-        priceYearly: yearlyNum,
+        priceYearly: Number(durationDays) === 365 ? yearlyNum : 0,
         features,
         serviceKeys,
         businessCategory,
         subscriptionType,
+        durationDays: Math.max(1, Math.round(Number(durationDays) || 30)),
         invoiceLimitMonthly: Math.max(0, Math.round(Number(invoiceLimitMonthly) || 0)),
         invoiceLimitYearly: Math.max(0, Math.round(Number(invoiceLimitYearly) || 0)),
         maxUsers: Math.max(0, Math.round(Number(maxUsers) || 0)),
@@ -541,19 +595,36 @@ export function PlansManager({
               <div className="mt-5 pb-5 border-b border-slate-100">
                 <div className="flex items-baseline gap-1.5">
                   <RollingNumber
-                    value={billingCycle === "monthly" ? plan.priceMonthly : plan.priceYearly}
+                    value={
+                      plan.durationDays === 365
+                        ? plan.priceYearly || plan.priceMonthly
+                        : billingCycle === "yearly" && plan.priceYearly > 0
+                        ? plan.priceYearly
+                        : plan.priceMonthly
+                    }
                     prefix="₹"
                     className="text-4xl font-black tracking-tight text-slate-900"
                   />
                   <span className="text-sm font-semibold text-slate-400">
-                    /{billingCycle === "monthly" ? "month" : "year"}
+                    /
+                    {plan.durationDays === 365 || (billingCycle === "yearly" && plan.priceYearly > 0)
+                      ? "year"
+                      : plan.durationDays === 90
+                      ? "3 months"
+                      : plan.durationDays === 180
+                      ? "6 months"
+                      : "month"}
                   </span>
                 </div>
                 <div className="mt-1.5 flex items-center gap-2 text-xs text-slate-500">
                   <span>
-                    {billingCycle === "monthly"
-                      ? `₹${Math.round(plan.priceYearly).toLocaleString("en-IN")} billed yearly`
-                      : `₹${Math.round(plan.priceMonthly).toLocaleString("en-IN")}/mo equivalent`}
+                    {plan.durationDays === 90
+                      ? "3-Month fixed validity (Yearly disabled)"
+                      : plan.durationDays === 180
+                      ? "6-Month fixed validity (Yearly disabled)"
+                      : plan.durationDays === 365
+                      ? "1-Year annual validity"
+                      : "1-Month validity"}
                   </span>
                   {savingsPct > 0 && (
                     <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold text-[10px] border border-emerald-200/70">
@@ -597,7 +668,7 @@ export function PlansManager({
                     />
                   </div>
                   <div className="flex flex-wrap gap-1.5">
-                    {PLATFORM_SERVICES.map((srv) => {
+                    {getServicesForCategories(parseBusinessCategories(plan.businessCategory)).map((srv) => {
                       const enabled = (plan.serviceKeys ?? ALL_SERVICE_KEYS).includes(srv.key);
                       return (
                         <span
@@ -744,37 +815,51 @@ export function PlansManager({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    Monthly Price (₹)
+                    {Number(durationDays) === 90
+                      ? "3-Month Plan Price (₹)"
+                      : Number(durationDays) === 180
+                      ? "6-Month Plan Price (₹)"
+                      : Number(durationDays) === 365
+                      ? "Monthly Equivalent (Optional ₹)"
+                      : "Monthly Price (₹)"}
                   </label>
                   <input
                     type="number"
                     min="0"
                     step="1"
-                    required
+                    required={Number(durationDays) !== 365}
                     value={priceMonthly}
                     onChange={(e) => setPriceMonthly(e.target.value)}
                     className="w-full h-10 px-3.5 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white text-sm font-semibold text-slate-900 focus:outline-none focus:border-indigo-500"
                   />
                 </div>
-                <div>
+                <div className={Number(durationDays) !== 365 ? "opacity-50" : ""}>
                   <div className="flex items-center justify-between mb-1.5">
-                    <label className="text-xs font-bold text-slate-700">Yearly Price (₹)</label>
-                    <button
-                      type="button"
-                      onClick={handleApplyTwoMonthsFree}
-                      className="text-[10px] font-bold text-indigo-600 hover:underline cursor-pointer"
-                    >
-                      Set 2 mo free
-                    </button>
+                    <label className="text-xs font-bold text-slate-700">
+                      Yearly Price (₹)
+                    </label>
+                    {Number(durationDays) === 365 ? (
+                      <button
+                        type="button"
+                        onClick={handleApplyTwoMonthsFree}
+                        className="text-[10px] font-bold text-indigo-600 hover:underline cursor-pointer"
+                      >
+                        Set 2 mo free
+                      </button>
+                    ) : (
+                      <span className="text-[10px] font-semibold text-slate-400">
+                        Only for 1-Year plans
+                      </span>
+                    )}
                   </div>
                   <input
                     type="number"
                     min="0"
                     step="1"
-                    required
-                    value={priceYearly}
+                    disabled={Number(durationDays) !== 365}
+                    value={Number(durationDays) !== 365 ? "0" : priceYearly}
                     onChange={(e) => setPriceYearly(e.target.value)}
-                    className="w-full h-10 px-3.5 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white text-sm font-semibold text-slate-900 focus:outline-none focus:border-indigo-500"
+                    className="w-full h-10 px-3.5 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white text-sm font-semibold text-slate-900 focus:outline-none focus:border-indigo-500 disabled:bg-slate-100 disabled:cursor-not-allowed"
                   />
                 </div>
               </div>
@@ -824,19 +909,55 @@ export function PlansManager({
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
-                    Target Business Category
+                    Plan Validity / Duration
                   </label>
                   <select
-                    value={businessCategory}
-                    onChange={(e) => setBusinessCategory(e.target.value)}
+                    value={durationDays}
+                    onChange={(e) => setDurationDays(e.target.value)}
                     className="w-full h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-900 focus:outline-none focus:border-indigo-500"
                   >
-                    {BUSINESS_CATEGORIES.map((cat) => (
-                      <option key={cat.id} value={cat.id}>
-                        {cat.label}
+                    {PLAN_DURATION_OPTIONS.map((opt) => (
+                      <option key={opt.days} value={String(opt.days)}>
+                        {opt.label}
                       </option>
                     ))}
                   </select>
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                    Target Business Categories (Select one or more)
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {BUSINESS_CATEGORIES.map((cat) => {
+                      const isChecked =
+                        cat.id === "ALL"
+                          ? selectedCategories.includes("ALL")
+                          : !selectedCategories.includes("ALL") && selectedCategories.includes(cat.id);
+                      return (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() => toggleCategory(cat.id)}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-all cursor-pointer ${
+                            isChecked
+                              ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
+                              : "bg-white text-slate-600 border-slate-200 hover:border-indigo-300"
+                          }`}
+                        >
+                          <span
+                            className={`w-3.5 h-3.5 rounded flex items-center justify-center border text-[9px] ${
+                              isChecked
+                                ? "bg-white text-indigo-600 border-white"
+                                : "border-slate-300 bg-slate-50"
+                            }`}
+                          >
+                            {isChecked && <Check className="w-2.5 h-2.5 stroke-[3]" />}
+                          </span>
+                          <span>{cat.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold text-slate-600 mb-1">
@@ -979,7 +1100,7 @@ export function PlansManager({
                     </div>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-44 overflow-y-auto p-2 rounded-xl bg-slate-50 border border-slate-200/80">
-                    {PLATFORM_SERVICES.map((srv) => {
+                    {getServicesForCategories(selectedCategories).map((srv) => {
                       const on = serviceKeys.includes(srv.key);
                       return (
                         <button

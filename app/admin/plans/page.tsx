@@ -36,6 +36,7 @@ export default async function AdminPlansPage({
       serviceKeys: parsedServices.length > 0 ? parsedServices : ALL_SERVICE_KEYS,
       businessCategory: plan.businessCategory || "ALL",
       subscriptionType: plan.subscriptionType || "CORE",
+      durationDays: plan.durationDays ?? 30,
       invoiceLimitMonthly: plan.invoiceLimitMonthly,
       invoiceLimitYearly: plan.invoiceLimitYearly,
       maxUsers: plan.maxUsers,
